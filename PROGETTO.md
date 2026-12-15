@@ -46,6 +46,9 @@ webapp_v2/
   templates/index.html UI (JS inline)
   avvia.command        doppio click per avviare
   data/                state.json, campioni.json, risultati*.json (creata a runtime, esclusa da Git)
+  docs/                versione statica (GitHub Pages), vedi §7
+  Code.gs              backend Google Apps Script della versione statica
+  test_code.mjs        test di Code.gs (node test_code.mjs)
 ```
 
 - Foto lette da `../webapp/replay_photos/` (condivise con la V1).
@@ -57,3 +60,25 @@ webapp_v2/
 - Un device abbandonato a metà lascia il suo campione scoperto: l'ordine di arrivo non lo riassegna.
 - Device già completato: non può rifare il test (reset manuale in `data/state.json`).
 - Non provato su telefono.
+
+## 7. Versione statica (GitHub Pages + Google Sheet)
+
+> Aggiunta il 2026-12-15. Stessi campioni, sessione e schermate (§1–3); cambia dove gira la logica e dove vanno i dati.
+
+- **Sito**: `docs/` pubblicato su https://edocap2003.github.io/webapp-abel/ (repo `webapp-abel` pubblico, Pages da `main` → `/docs`).
+- **Backend**: `Code.gs` nel progetto Apps Script del Google Sheet "webapp-abel", distribuito come App web (esegui come: me; accesso: chiunque). URL in `docs/index.html` (`const API`).
+- **Browser** (`docs/index.html`): calcola il piano degli step (stesso algoritmo di `app.py`, verificato identico), tiene lo stato del device in `localStorage` (giro, campione, step, lati, scelte), timeout 30 min, ripresa Sì/No.
+- **Apps Script** (`doPost`, un device alla volta con lock):
+  - `arrivo`: nuovo device `ck-<uuid>` → giro n // 10, campione n % 10 (n = righe di `dispositivi`); genera un giro nuovo quando serve.
+  - `invia`: controlla che le scelte siano esattamente i confronti del campione + 6 associazioni, poi scrive le righe; doppio invio ignorato.
+- **Fogli** (creati al primo uso): `campioni` (giri, confronti come indici), `dispositivi` (key, giro, campione, arrivo, completato), `risultati` e `risultati_associazione` (stesse colonne dei JSON di §4; `mac` = `ck-<uuid>`). Download: File → Scarica → CSV.
+- **Foto**: copiate in `docs/img/originale/<e>.jpg` e `docs/img/robot/<e>/<i>.jpg` (e = indice emozione, i = indice modello in ordine alfabetico, come `MODELLI` in `Code.gs`).
+- **Differenze dalla versione Flask**:
+  - niente MAC: l'identità è solo nel browser; cancellare i dati del sito o cambiare browser = device nuovo (campione nuovo).
+  - a sessione finita il timeout non cancella le scelte: l'invio riprova finché non riesce.
+  - `timestamp` dal clock del browser.
+- **Manutenzione**:
+  - dopo modifiche a `Code.gs`: incollarlo nell'editor Apps Script, poi Gestisci deployment → Modifica → Nuova versione (stesso URL).
+  - emozioni o modelli diversi: foglio nuovo, ricopiare le foto in `docs/img`, aggiornare `MODELLI` in `Code.gs`.
+  - ogni apertura di prova da un browser nuovo consuma un campione: dopo una prova cancellare le sue righe in `dispositivi` e nei fogli dei risultati.
+  - foglio in formato italiano: `tempo_ms` con la virgola (es. `500,1`).
