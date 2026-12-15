@@ -1,0 +1,78 @@
+// Test di Code.gs con un Google Sheet finto in memoria.  Avvio: node test_code.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import vm from "node:vm";
+
+// Carica Code.gs con servizi Apps Script finti; ritorna {post(body), fogli}.
+export function crea() {
+  const fogli = {};
+  const foglio = righe => ({
+    righe,
+    appendRow: r => righe.push([...r]),
+    getLastRow: () => righe.length,
+    getRange: (r, c, nr = 1, nc = 1) => ({
+      getValue: () => righe[r - 1][c - 1],
+      getValues: () => righe.slice(r - 1, r - 1 + nr).map(x => x.slice(c - 1, c - 1 + nc)),
+      setValue: v => { righe[r - 1][c - 1] = v; },
+      setValues: vs => vs.forEach((v, i) => { righe[r - 1 + i] ??= []; righe[r - 1 + i].splice(c - 1, nc, ...v); }),
+    }),
+  });
+  const ctx = {
+    SpreadsheetApp: { getActive: () => ({
+      getSheetByName: n => fogli[n] ?? null,
+      insertSheet: n => (fogli[n] = foglio([])),
+    }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    Utilities: { getUuid: randomUUID },
+    ContentService: { MimeType: { JSON: "json" }, createTextOutput: t => ({ setMimeType: () => t }) },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(readFileSync(new URL("Code.gs", import.meta.url), "utf8"), ctx);
+  const post = body => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }));
+  return { post, fogli };
+}
+
+// sessione completa e valida per un device (risposte a caso)
+export function sessione(d) {
+  const scelte = d.confronti.map(([e, a, b], i) => ({ step: i + 1, e, sx: a, dx: b, lato: i % 2 ? "sx" : "dx", tempo_ms: 500, timestamp: "t" }));
+  const associazioni = [0, 1, 2, 3, 4, 5].map(e => ({ step: e, e, risposta: "JOY", tempo_ms: 300, timestamp: "t" }));
+  return { azione: "invia", key: d.key, scelte, associazioni };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const { post, fogli } = crea();
+  const dev = Array.from({ length: 21 }, () => post({ azione: "arrivo" }));
+
+  // ordine di arrivo: device n -> giro n // 10, campione n % 10; un giro nuovo ogni 10 device
+  dev.forEach((d, n) => assert.deepEqual([d.giro, d.campione], [Math.floor(n / 10), n % 10]));
+  assert.equal(fogli.campioni.righe.length - 1, 30);
+  // un giro copre tutte le 171 coppie x 6 emozioni, senza ripetizioni; 9 campioni da 102, 1 da 108
+  for (const g of [0, 1]) {
+    const giro = dev.slice(g * 10, g * 10 + 10).map(d => d.confronti);
+    assert.deepEqual(giro.map(c => c.length), [102, 102, 102, 102, 102, 102, 102, 102, 102, 108]);
+    assert.equal(new Set(giro.flat().map(([e, a, b]) => `${e}-${a}-${b}`)).size, 1026);
+  }
+
+  // invio valido -> righe con i nomi; doppio invio -> nessuna riga duplicata
+  const ok = sessione(dev[3]);
+  assert.deepEqual(post(ok), { ok: true });
+  assert.deepEqual(post(ok), { ok: true });
+  assert.equal(fogli.risultati.righe.length - 1, 102);
+  assert.equal(fogli.risultati_associazione.righe.length - 1, 6);
+  // riga 2 = secondo confronto, lato "sx": modello vincitore = modello_sx = MODELLI[a]
+  const [e, a, b2] = dev[3].confronti[1];
+  const MODELLI = vm.runInNewContext(readFileSync(new URL("Code.gs", import.meta.url), "utf8") + ";MODELLI");
+  assert.deepEqual(fogli.risultati.righe[2].slice(0, 9),
+    [dev[3].key, 0, 3, 2, MODELLI[a], 500, ["ANGER", "DISGUST", "FEAR", "JOY", "SADNESS", "SURPRISE"][e], MODELLI[a], MODELLI[b2]]);
+  assert.ok(fogli.dispositivi.righe[4][4]);  // completato
+
+  // dati non validi: confronto mancante, lato sbagliato, associazione mancante, device sconosciuto
+  const b = sessione(dev[4]);
+  assert.equal(post({ ...b, scelte: b.scelte.slice(1) }).errore, "dati non validi");
+  assert.equal(post({ ...b, scelte: [{ ...b.scelte[0], lato: "x" }, ...b.scelte.slice(1)] }).errore, "dati non validi");
+  assert.equal(post({ ...b, associazioni: b.associazioni.slice(1) }).errore, "dati non validi");
+  assert.equal(post({ ...b, key: "ck-falso" }).errore, "device sconosciuto");
+  assert.equal(fogli.risultati.righe.length - 1, 102);
+  console.log("ok");
+}
