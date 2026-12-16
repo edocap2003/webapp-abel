@@ -11,6 +11,7 @@ Fogli (creati al primo uso):
   campioni                 una riga per campione: giro, campione, confronti [[emozione, modello_a, modello_b], ...] (indici)
   dispositivi              una riga per device: key, giro, campione, arrivo, completato, ultimo (ultimo segnale)
                            a ogni arrivo si eliminano i device non completati senza segnali da piu' di 32 min: la coppia torna libera
+  scaduti                  le righe eliminate da dispositivi (key, giro, campione, arrivo, ultimo, eliminato)
   risultati                come risultati.json della versione Flask
   risultati_associazione   come risultati_associazione.json
 Se cambiano emozioni o modelli serve un foglio nuovo: i campioni salvati usano gli indici di queste liste.
@@ -59,10 +60,17 @@ function pulisci(disp) {
   const n = disp.getLastRow() - 1;
   if (n < 1) return;
   const righe = disp.getRange(2, 1, n, 6).getValues(), ora = Date.now();
+  const eliminate = [];
   for (let i = n - 1; i >= 0; i--) {  // dal basso: eliminare una riga non sposta quelle sopra
-    const [, , , arrivo, completato, ultimo] = righe[i];
-    if (!completato && ora - new Date(ultimo || arrivo).getTime() > SCADENZA_MS) disp.deleteRow(i + 2);
+    const [key, giro, k, arrivo, completato, ultimo] = righe[i];
+    if (!completato && ora - new Date(ultimo || arrivo).getTime() > SCADENZA_MS) {
+      disp.deleteRow(i + 2);
+      eliminate.unshift([key, giro, k, arrivo, ultimo, new Date()]);
+    }
   }
+  if (!eliminate.length) return;
+  const sc = foglio("scaduti", ["key", "giro", "campione", "arrivo", "ultimo", "eliminato"]);
+  sc.getRange(sc.getLastRow() + 1, 1, eliminate.length, 6).setValues(eliminate);
 }
 
 function mescola(v) {

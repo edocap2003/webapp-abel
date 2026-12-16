@@ -99,6 +99,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const n1 = post({ azione: "arrivo", key: `ck-${randomUUID()}` }), n2 = post({ azione: "arrivo", key: `ck-${randomUUID()}` });
   assert.deepEqual([n1.giro, n1.campione, n2.giro, n2.campione], [0, 5, 0, 8]);  // prima le coppie liberate, in ordine
   assert.ok(!rigaDi(dev[5].key) && !rigaDi(dev[8].key) && rigaDi(dev[3].key));
+  assert.deepEqual(fogli.scaduti.righe.slice(1).map(r => [r[0], r[1], r[2]]), [[dev[5].key, 0, 5], [dev[8].key, 0, 8]]);  // righe eliminate annotate
   assert.deepEqual(n1.confronti, dev[5].confronti);  // stessa coppia = stessi confronti
   const n3 = post({ azione: "arrivo", key: `ck-${randomUUID()}` });
   assert.deepEqual([n3.giro, n3.campione], [2, 2]);  // nessuna coppia libera: la prossima dopo quelle occupate
