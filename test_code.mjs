@@ -10,6 +10,7 @@ export function crea() {
   const foglio = righe => ({
     righe,
     appendRow: r => righe.push([...r]),
+    deleteRow: r => righe.splice(r - 1, 1),
     getLastRow: () => righe.length,
     getRange: (r, c, nr = 1, nc = 1) => ({
       getValue: () => righe[r - 1][c - 1],
@@ -74,5 +75,34 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   assert.equal(post({ ...b, associazioni: b.associazioni.slice(1) }).errore, "dati non validi");
   assert.equal(post({ ...b, key: "ck-falso" }).errore, "device sconosciuto");
   assert.equal(fogli.risultati.righe.length - 1, 102);
+
+  // chiave dal browser: un secondo arrivo con la stessa chiave (ricaricamento, nuovo tentativo) non crea un device nuovo
+  const key = `ck-${randomUUID()}`, righe = fogli.dispositivi.righe.length;
+  const a1 = post({ azione: "arrivo", key }), a2 = post({ azione: "arrivo", key });
+  assert.equal(a1.key, key);
+  assert.deepEqual(a2, a1);
+  assert.equal(fogli.dispositivi.righe.length, righe + 1);
+  assert.deepEqual([a1.giro, a1.campione], [2, 1]);  // 22esimo device
+  assert.equal(post({ azione: "arrivo", key: "ck-falso" }).errore, "chiave non valida");
+  assert.equal(fogli.dispositivi.righe.length, righe + 1);
+  assert.deepEqual(post(sessione(a1)), { ok: true });  // la chiave del browser vale anche per l'invio
+
+  // scadenza: device non completati senza segnali da piu' di 32 min -> riga eliminata, coppia riassegnata al prossimo arrivo
+  const D = fogli.dispositivi.righe, vecchio = new Date(Date.now() - 40 * 60 * 1000);
+  const rigaDi = k => D.find(r => r[0] === k);
+  assert.equal(D[0][5], "ultimo");
+  rigaDi(dev[5].key)[3] = rigaDi(dev[5].key)[5] = vecchio;  // scaduto (giro 0, campione 5)
+  rigaDi(dev[8].key)[3] = vecchio; rigaDi(dev[8].key)[5] = "";  // riga senza "ultimo": conta l'arrivo
+  rigaDi(dev[3].key)[3] = rigaDi(dev[3].key)[5] = vecchio;  // completato: non scade mai
+  assert.deepEqual(post({ azione: "segnale", key: dev[6].key }), { ok: true });
+  assert.ok(rigaDi(dev[6].key)[5] > vecchio);  // segnale aggiorna "ultimo"
+  const n1 = post({ azione: "arrivo", key: `ck-${randomUUID()}` }), n2 = post({ azione: "arrivo", key: `ck-${randomUUID()}` });
+  assert.deepEqual([n1.giro, n1.campione, n2.giro, n2.campione], [0, 5, 0, 8]);  // prima le coppie liberate, in ordine
+  assert.ok(!rigaDi(dev[5].key) && !rigaDi(dev[8].key) && rigaDi(dev[3].key));
+  assert.deepEqual(n1.confronti, dev[5].confronti);  // stessa coppia = stessi confronti
+  const n3 = post({ azione: "arrivo", key: `ck-${randomUUID()}` });
+  assert.deepEqual([n3.giro, n3.campione], [2, 2]);  // nessuna coppia libera: la prossima dopo quelle occupate
+  assert.equal(post({ azione: "segnale", key: dev[5].key }).errore, "device sconosciuto");
+  assert.equal(post(sessione(dev[5])).errore, "device sconosciuto");  // invio dopo la scadenza: rifiutato
   console.log("ok");
 }

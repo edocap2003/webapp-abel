@@ -2,12 +2,15 @@
 Lab Training V2 - backend su Google Apps Script (Web App) collegato a un Google Sheet.
 
 Il sito statico (docs/) chiama doPost con:
-  {azione: "arrivo"}  -> nuovo device: chiave, giro e campione in ordine di arrivo (device n: giro n // 10, campione n % 10)
+  {azione: "arrivo", key} -> device nuovo: la prima coppia (giro, campione) libera, in ordine (giro 0 campioni 0..9, giro 1, ...);
+                             key gia' nota (ricaricamento, nuovo tentativo): stesso giro e campione, nessuna riga nuova
+  {azione: "segnale", key} -> il device e' attivo (aggiorna "ultimo"); "device sconosciuto" se la sua coppia e' stata liberata
   {azione: "invia", key, scelte, associazioni} -> a fine sessione scrive le righe nei fogli dei risultati (una volta sola)
 
 Fogli (creati al primo uso):
   campioni                 una riga per campione: giro, campione, confronti [[emozione, modello_a, modello_b], ...] (indici)
-  dispositivi              una riga per device in ordine di arrivo: key, giro, campione, arrivo, completato
+  dispositivi              una riga per device: key, giro, campione, arrivo, completato, ultimo (ultimo segnale)
+                           a ogni arrivo si eliminano i device non completati senza segnali da piu' di 32 min: la coppia torna libera
   risultati                come risultati.json della versione Flask
   risultati_associazione   come risultati_associazione.json
 Se cambiano emozioni o modelli serve un foglio nuovo: i campioni salvati usano gli indici di queste liste.
@@ -19,13 +22,16 @@ const MODELLI = ["dlib", "facexformer", "insightface", "livelink", "maxine", "ma
   "mediapipe_arkit_sl", "mediapipe_mesh", "mediapipe_mesh_sl", "openface2_au", "openface2_kp", "openface3_au",
   "openface3_kp", "pipnet", "pyfeat_au", "pyfeat_kp", "spiga", "tddfa"];
 const N_CAMPIONI = 10;  // 171 coppie per emozione -> 10 gruppi (~10% ciascuno)
+const SCADENZA_MS = 32 * 60 * 1000;  // 30 min di timeout nel browser + 1 min tra due segnali + 1 min di margine
+const CK_RE = /^ck-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;  // chiave generata dal browser
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);  // un solo device alla volta: l'ordine di arrivo resta esatto
   try {
     const body = JSON.parse(e.postData.contents);
-    const out = body.azione === "arrivo" ? arrivo() : body.azione === "invia" ? invia(body) : { errore: "azione sconosciuta" };
+    const out = body.azione === "arrivo" ? arrivo(body.key) : body.azione === "invia" ? invia(body) :
+      body.azione === "segnale" ? segnale(body.key) : { errore: "azione sconosciuta" };
     return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
   } finally {
     lock.releaseLock();
@@ -40,6 +46,23 @@ function foglio(nome, intestazione) {
     sh.appendRow(intestazione);
   }
   return sh;
+}
+
+function dispositivi() {
+  const disp = foglio("dispositivi", ["key", "giro", "campione", "arrivo", "completato", "ultimo"]);
+  if (disp.getRange(1, 6).getValue() !== "ultimo") disp.getRange(1, 6).setValue("ultimo");  // foglio creato prima di "ultimo"
+  return disp;
+}
+
+// Elimina i device non completati senza segnali da piu' di SCADENZA_MS (senza "ultimo": dall'arrivo).
+function pulisci(disp) {
+  const n = disp.getLastRow() - 1;
+  if (n < 1) return;
+  const righe = disp.getRange(2, 1, n, 6).getValues(), ora = Date.now();
+  for (let i = n - 1; i >= 0; i--) {  // dal basso: eliminare una riga non sposta quelle sopra
+    const [, , , arrivo, completato, ultimo] = righe[i];
+    if (!completato && ora - new Date(ultimo || arrivo).getTime() > SCADENZA_MS) disp.deleteRow(i + 2);
+  }
 }
 
 function mescola(v) {
@@ -66,32 +89,60 @@ function generaGiro() {
   return campioni.map(mescola);
 }
 
-function arrivo() {
-  const disp = foglio("dispositivi", ["key", "giro", "campione", "arrivo", "completato"]);
+// Riga del device in "dispositivi" (0 se non c'e').
+function riga(disp, key) {
+  const keys = disp.getLastRow() > 1 ? disp.getRange(2, 1, disp.getLastRow() - 1, 1).getValues().map(r => r[0]) : [];
+  const i = keys.indexOf(key);
+  return i < 0 ? 0 : i + 2;
+}
+
+function confronti(camp, giro, k) {
+  return JSON.parse(camp.getRange(2 + giro * N_CAMPIONI + k, 3).getValue());
+}
+
+// key assente: pagina caricata prima di questa versione, la chiave la genera il server come prima
+function arrivo(key = "ck-" + Utilities.getUuid()) {
+  if (!CK_RE.test(key)) return { errore: "chiave non valida" };
+  const disp = dispositivi();
   const camp = foglio("campioni", ["giro", "campione", "confronti"]);
-  const n = disp.getLastRow() - 1;  // device arrivati finora
-  const giro = Math.floor(n / N_CAMPIONI), k = n % N_CAMPIONI;
+  pulisci(disp);
+  const rd = riga(disp, key);
+  if (rd) {
+    const [giro, k] = disp.getRange(rd, 2, 1, 2).getValues()[0];
+    return { key, giro, campione: k, confronti: confronti(camp, giro, k) };
+  }
+  // prima coppia libera: quella di un device scaduto, altrimenti la prossima dopo quelle occupate
+  const n = disp.getLastRow() - 1;
+  const occupate = new Set(n > 0 ? disp.getRange(2, 2, n, 2).getValues().map(([g, k]) => g * N_CAMPIONI + k) : []);
+  let libera = 0;
+  while (occupate.has(libera)) libera++;
+  const giro = Math.floor(libera / N_CAMPIONI), k = libera % N_CAMPIONI;
   if (camp.getLastRow() - 1 < (giro + 1) * N_CAMPIONI) {  // giro non ancora generato
     const righe = generaGiro().map((c, i) => [giro, i, JSON.stringify(c)]);
     camp.getRange(camp.getLastRow() + 1, 1, righe.length, 3).setValues(righe);
   }
-  const confronti = JSON.parse(camp.getRange(2 + giro * N_CAMPIONI + k, 3).getValue());
-  const key = "ck-" + Utilities.getUuid();
-  disp.appendRow([key, giro, k, new Date(), ""]);
-  return { key, giro, campione: k, confronti };
+  disp.appendRow([key, giro, k, new Date(), "", new Date()]);
+  return { key, giro, campione: k, confronti: confronti(camp, giro, k) };
+}
+
+function segnale(key) {
+  const disp = dispositivi();
+  const rd = riga(disp, key);
+  if (!rd) return { errore: "device sconosciuto" };  // coppia gia' liberata: la pagina riparte con un device nuovo
+  disp.getRange(rd, 6).setValue(new Date());
+  return { ok: true };
 }
 
 function invia(body) {
-  const disp = foglio("dispositivi", ["key", "giro", "campione", "arrivo", "completato"]);
-  const keys = disp.getLastRow() > 1 ? disp.getRange(2, 1, disp.getLastRow() - 1, 1).getValues().map(r => r[0]) : [];
-  const riga = keys.indexOf(body.key) + 2;
-  if (riga < 2) return { errore: "device sconosciuto" };
-  const [, giro, k, , completato] = disp.getRange(riga, 1, 1, 5).getValues()[0];
+  const disp = dispositivi();
+  const rd = riga(disp, body.key);
+  if (!rd) return { errore: "device sconosciuto" };
+  const [, giro, k, , completato] = disp.getRange(rd, 1, 1, 5).getValues()[0];
   if (completato) return { ok: true };  // doppio invio: nessuna riga duplicata
 
   // validazione: i confronti devono essere esattamente quelli del campione del device, piu' un'associazione per emozione
   const camp = foglio("campioni", ["giro", "campione", "confronti"]);
-  const attesi = JSON.parse(camp.getRange(2 + giro * N_CAMPIONI + k, 3).getValue())
+  const attesi = confronti(camp, giro, k)
     .map(([e, a, b]) => `${e}-${Math.min(a, b)}-${Math.max(a, b)}`).sort().join();
   const scelte = Array.isArray(body.scelte) ? body.scelte : [];
   const associazioni = Array.isArray(body.associazioni) ? body.associazioni : [];
@@ -113,6 +164,6 @@ function invia(body) {
     "emozione_scelta", "tempo_ms", "timestamp"]);
   const righeA = associazioni.map(a => [...comune(a), EMOZIONI[a.e], a.risposta, tempo(a.tempo_ms), String(a.timestamp)]);
   ra.getRange(ra.getLastRow() + 1, 1, righeA.length, righeA[0].length).setValues(righeA);
-  disp.getRange(riga, 5).setValue(new Date());
+  disp.getRange(rd, 5).setValue(new Date());
   return { ok: true };
 }
