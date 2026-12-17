@@ -119,3 +119,24 @@ webapp_v2/
 - **Piano**: almeno 54 partecipanti con sessione completata (6 giri). I primi 18–27 servono solo a stimare il distacco tra primo e secondo e a rifare `potenza.py`; il numero finale si fissa prima e il test si fa una volta sola alla fine (niente stop appena significativo).
 - **Da decidere**: se escludere chi sbaglia molte risposte nel test di associazione (va deciso prima di guardare i risultati).
 - Prima dell'analisi togliere dal CSV le sessioni di prova.
+
+## 9. Versione v2 (57 confronti)
+
+> Aggiunta il 2026-12-17. Scopo: dimezzare la durata (~6 min invece di ~12). La versione da 114 resta online invariata.
+
+- **Link**: https://edocap2003.github.io/webapp-abel/v2/ (pagina `docs/v2/index.html`, foto prese da `docs/img`).
+- **Dati**: Google Sheet separato "webapp-abel-v2", stessi fogli e colonne della v1; backend `Code_v2.gs` (deployment proprio, URL in `API` della pagina). Foglio id `1uZ6ThIwVAKaQfu34RfV5RlXuuNXo5ANqCGjwpovl1dw`, progetto Apps Script "webapp-abel-v2" (id `1MCnWuYMh3LIGbq9ZhdL5oYUlq4sjOCbUzVlVdAA7FSjbgw-F-sAQF-8s`), deployment versione 1 del 17/12/2026.
+- **Campioni**: un'emozione non si può dimezzare restando bilanciata (19 modelli, dispari: il minimo è un ciclo da 19 confronti). Ogni campione ha quindi **3 emozioni intere** = 57 confronti, ogni modello 2 volte per emozione. Per ogni ciclo k (9 per emozione, come v1) le 6 emozioni sono divise a caso in due terne: campioni 2k e 2k+1 complementari. Giro = **18 campioni** (giro 0: campioni 0..17), copre ancora le 1026 coppie senza ripetizioni.
+- **Sessione**: 60 step = 57 confronti + 3 associazioni (solo le emozioni del campione, prima del loro primo confronto); 3 blocchi da 19, 2 pause da 10 s. Validazione in `invia`: un'associazione per ogni emozione del campione.
+- **Browser**: chiave di localStorage `lab_training_v2_57` (stesso dominio della v1: stati separati).
+- **Test**: `node test_code_v2.mjs`.
+- **Quanti partecipanti** (`potenza.py`, stesse ipotesi della §8; ogni partecipante vede metà delle emozioni):
+
+  | il migliore batte il secondo… | classifica generale | per emozione |
+  |---|---|---|
+  | 65% delle volte | ~45 (con 54: 90%) | ~270 |
+  | 60% | ~105 (con 108: 82%) | ~540 |
+  | 55% | > 144 | > 648 |
+
+  Circa il doppio dei partecipanti della v1, ognuno con metà confronti: a parità di confronti totali la potenza è simile.
+- **Foglio**: `coppie_saltate` creato a mano con la formula della v1 (separatori `;`, foglio in italiano).

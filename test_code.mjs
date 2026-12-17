@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import vm from "node:vm";
 
 // Carica Code.gs con servizi Apps Script finti; ritorna {post(body), fogli}.
-export function crea() {
+export function crea(file = "Code.gs") {
   const fogli = {};
   const foglio = righe => ({
     righe,
@@ -29,16 +29,16 @@ export function crea() {
     ContentService: { MimeType: { JSON: "json" }, createTextOutput: t => ({ setMimeType: () => t }) },
   };
   vm.createContext(ctx);
-  vm.runInContext(readFileSync(new URL("Code.gs", import.meta.url), "utf8"), ctx);
+  vm.runInContext(readFileSync(new URL(file, import.meta.url), "utf8"), ctx);
   const post = body => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }));
   return { post, fogli };
 }
 
-// sessione completa e valida per un device (risposte a caso)
+// sessione completa e valida per un device (risposte a caso; un'associazione per ogni emozione dei suoi confronti)
 export function sessione(d) {
   const t = i => new Date(Date.UTC(2026, 0, 1, 10, 0, 6 * i)).toISOString();  // una risposta ogni 6 s dalle 10:00
   const scelte = d.confronti.map(([e, a, b], i) => ({ step: i + 1, e, sx: a, dx: b, lato: i % 2 ? "sx" : "dx", tempo_ms: 500, timestamp: t(i + 1) }));
-  const associazioni = [0, 1, 2, 3, 4, 5].map(e => ({ step: e, e, risposta: "JOY", tempo_ms: 300, timestamp: t(e) }));
+  const associazioni = [...new Set(d.confronti.map(([e]) => e))].map(e => ({ step: e, e, risposta: "JOY", tempo_ms: 300, timestamp: t(e) }));
   return { azione: "invia", key: d.key, inizio: t(0), scelte, associazioni };
 }
 

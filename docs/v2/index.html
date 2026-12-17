@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Training V2 (57)</title>
+<style>
+  :root { --bg: #f4f4f2; --fg: #1d1d1b; --muted: #77756f; --accent: #2f6fdb; --card: #ffffff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, system-ui, "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; font-size: 14px; color: var(--muted); }
+  .bar { height: 4px; background: #ddd; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  #area { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; }
+  #area > * { width: min(100%, max(300px, calc((100vh - 340px) * 3))); }  /* foto + radio sempre dentro lo schermo */
+  /* in fila: opzione sx, originale al centro, opzione dx; sotto: freccia sx, radio emozioni, freccia dx */
+  #riga, #sotto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3%; }
+  #sotto { align-items: start; }
+  #riga.nascosto { visibility: hidden; }  /* finche' le tre foto non sono caricate */
+  figure { margin: 0; }
+  img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--card); border-radius: 10px; display: block; }
+  .centro img { box-shadow: 0 2px 12px rgba(0,0,0,.12); }
+  .opz img { transition: filter .3s, opacity .3s; }
+  #area.bloccato .opz img { filter: grayscale(1); opacity: .5; }  /* opzioni in grigio finche' non si puo' scegliere */
+  #sotto > button { font: inherit; font-size: 40px; line-height: 1; padding: 10px 0; border: 0; border-radius: 10px;
+    background: var(--accent); color: #fff; cursor: pointer; transition: opacity .3s; }
+  #area.bloccato #sotto > button { pointer-events: none; opacity: .3; }
+  #avviso { display: none; margin: 12px 20px 0; padding: 10px 14px; border-radius: 8px; background: #fff3cd; color: #6b5200; font-size: 14px; }
+  .schermata button { font: inherit; font-size: 20px; padding: 12px 40px; margin: 0 8px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; }
+  /* test di associazione: sotto l'originale, 6 emozioni con radio button (spazio sempre riservato) */
+  #associa { visibility: hidden; text-align: center; font-size: 16px; }
+  #associa.attivo { visibility: visible; }
+  #a-bottoni { display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start; margin-top: 6px; }
+  #a-bottoni label { display: flex; align-items: center; gap: 10px; padding: 3px 6px; font-size: 18px; cursor: pointer; }
+  #a-bottoni input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  #associa.bloccato label { pointer-events: none; opacity: .3; }
+  /* telefono in orizzontale: poca altezza, quindi emozioni a destra delle foto (frecce sotto le opzioni);
+     la colonna delle emozioni c'e' solo nell'associazione, nei confronti le foto usano tutta la larghezza */
+  @media (orientation: landscape) and (max-height: 500px) {
+    header { padding: 6px 20px; }
+    #area { --foto: min(calc((100vw - 60px) / 3), calc(100vh - 140px)); display: grid; gap: 8px 12px; padding: 10px;
+      grid-template-columns: repeat(3, var(--foto)); align-content: center; justify-content: center; }
+    #area.con-associa { --foto: min(calc((100vw - 300px) / 3), calc(100vh - 140px));
+      grid-template-columns: repeat(3, var(--foto)) 220px; }
+    #area:not(.con-associa) #associa { display: none; }
+    #area > * { width: auto; }
+    #riga, #sotto { display: contents; }
+    #b-sx { grid-area: 2 / 1; }
+    #b-dx { grid-area: 2 / 3; }
+    #sotto > button { font-size: 28px; padding: 6px 0; }
+    #associa { grid-area: 1 / 4 / 3 / 5; align-self: center; text-align: left; }
+  }
+  /* telefono in verticale: originale grande in alto, sotto le due opzioni con le frecce, poi le emozioni su 2 colonne */
+  .vert { display: none; }
+  @media (orientation: portrait) {
+    .vert { display: inline; }
+    .no-vert { display: none; }
+    #area { --foto: min(calc((100vw - 52px) / 2), calc((100vh - 320px) / 2.2)); display: grid; gap: 10px 12px;
+      grid-template-columns: repeat(2, var(--foto)); align-content: center; justify-content: center; }
+    #area > * { width: auto; }
+    #riga, #sotto { display: contents; }
+    .centro { grid-area: 1 / 1 / 2 / 3; justify-self: center; width: calc(var(--foto) * 1.2); }
+    .opz:first-child { grid-area: 2 / 1; }
+    .opz:last-child { grid-area: 2 / 2; }
+    #b-sx { grid-area: 3 / 1; }
+    #b-dx { grid-area: 3 / 2; }
+    #sotto > button { font-size: 28px; padding: 6px 0; }
+    #associa { grid-area: 4 / 1 / 5 / 3; }
+    #a-bottoni { display: inline-grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; column-gap: 20px; }
+  }
+  .schermata { display: none; flex: 1; flex-direction: column; gap: 20px; align-items: center; justify-content: center; font-size: 22px; text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<header><span id="info">Caricamento…</span><span id="progresso"></span></header>
+<div class="bar"><div id="barra"></div></div>
+<div id="avviso">Sono passati più di 30 minuti dall'ultima scelta: la sessione è ripartita dall'inizio.</div>
+
+<div id="area" class="bloccato">
+  <div id="riga" class="nascosto">
+    <figure class="opz"><img id="i-sx" alt="Opzione sinistra"></figure>
+    <figure class="centro"><img id="i-centro" alt="Originale"></figure>
+    <figure class="opz"><img id="i-dx" alt="Opzione destra"></figure>
+  </div>
+  <div id="sotto">
+    <button id="b-sx" aria-label="Scegli sinistra">&larr;</button>
+    <div id="associa" class="bloccato">A quale emozione associ l'immagine <span class="no-vert">al centro</span><span class="vert">in alto</span>?<br><div id="a-bottoni"></div></div>
+    <button id="b-dx" aria-label="Scegli destra">&rarr;</button>
+  </div>
+</div>
+<div id="schermata-invio" class="schermata">Test finito.<br>Aspetta qualche secondo prima di chiudere la pagina.</div>
+<div id="pausa" class="schermata"></div>
+<div id="riprendi" class="schermata">Riprendiamo da dove eravamo rimasti?<div><button id="si">Sì</button><button id="no">No</button></div></div>
+<div id="fine" class="schermata">Ora puoi chiudere la pagina.</div>
+
+
+<script>
+// URL della Web App di Google Apps Script del foglio "webapp-abel-v2" (vedi Code_v2.gs)
+const API = "https://script.google.com/macros/s/AKfycbzVJ0Mh6dGDNgXwvFZddlog9zT9OcefvavTgf-nfSBdk8WtctnGqopDsyatPh8auwAjsA/exec";
+const MEMORIA = "lab_training_v2_57";  // chiave di localStorage (diversa dalla versione da 114: stesso dominio)
+const area = document.getElementById("area");
+const iSx = document.getElementById("i-sx"), iCentro = document.getElementById("i-centro"), iDx = document.getElementById("i-dx");
+const FOTO = [iSx, iCentro, iDx];
+const riga = document.getElementById("riga");
+const ATTESA_MS = 1000;  // opzioni in grigio prima di poter scegliere
+// radio del test di associazione: valore inviato -> testo mostrato
+const EMOZIONI_IT = { ANGER: "Rabbia", DISGUST: "Disgusto", FEAR: "Paura", JOY: "Gioia", SADNESS: "Tristezza", SURPRISE: "Sorpresa" };
+const associa = document.getElementById("associa");
+// dev = {key, giro, campione, confronti, sessione, inizio, counter, ultimo, lati, scelte, associazioni, completato}
+// Giro e campione restano gli stessi anche quando il device riparte da zero (timeout o "No" al rientro).
+let dev = null;
+let passi = null;      // sequenza degli step del campione del device
+let stato = null;      // step corrente mostrato
+let inizio = null;     // istante in cui la scelta si sblocca: da qui parte tempo_ms
+let inviato = false;   // la scelta e' univoca: un solo click per step
+let attesa = null;     // azione da eseguire al prossimo tasto (schermate di istruzioni/pausa)
+let timer = null;      // dopo 30 min senza scelte la sessione riparte da zero
+const TIMEOUT_MS = 30 * 60 * 1000;
+const SEGNALE_MS = 60 * 1000;  // al piu' un segnale al minuto al server (che libera la coppia dopo 32 min senza segnali)
+let ultimoSegnale = 0;
+const POS = '<span class="no-vert">al centro</span><span class="vert">in alto</span>';  // dove sta l'originale nel layout
+const ISTRUZIONI = `Scegli la freccia a destra o a sinistra in base a quale espressione ti sembra replicare in maniera più fedele l'espressione ${POS}.<br>Ogni tanto ci sarà una pausa e una breve domanda sulle emozioni.<br>Premi un tasto per continuare.`;
+let istruzioniViste = false;  // device nuovo: istruzioni gia' confermate prima di chiedere la coppia al server
+
+const carica = () => JSON.parse(localStorage.getItem(MEMORIA) || "null");
+const salva = () => localStorage.setItem(MEMORIA, JSON.stringify(dev));
+
+// --------------------------------------------------------------------------- logica degli step
+
+// Riordina i confronti [emozione, a, b] in modo che due consecutivi abbiano sempre emozione diversa, restando vicino all'ordine mescolato.
+function alterna(conf) {
+  const resto = conf.slice(), out = [], cnt = {};
+  for (const [e] of resto) cnt[e] = (cnt[e] || 0) + 1;
+  while (resto.length) {
+    const prec = out.length ? out[out.length - 1][0] : null;
+    const n = resto.length - 1;  // confronti che restano dopo questo
+    let i = 0;
+    for (; i < resto.length; i++) {
+      const e = resto[i][0];
+      if (e === prec) continue;
+      cnt[e]--;
+      // il resto e' ordinabile (primo != e) se nessuna emozione supera ceil(n/2), ed e non supera floor(n/2)
+      if (Object.entries(cnt).every(([x, v]) => v <= (+x === e ? Math.floor(n / 2) : Math.ceil(n / 2)))) break;
+      cnt[e]++;
+    }
+    if (i === resto.length) throw new Error("campione non riordinabile");
+    out.push(resto.splice(i, 1)[0]);
+  }
+  return out;
+}
+
+// Confronti a emozione alterna; associazione prima del primo confronto di ogni emozione; "pausa" sul primo step di ogni blocco dopo il primo.
+function piano(confronti) {
+  const conf = alterna(confronti);
+  const inizioBlocchi = new Set();
+  const blocchi = new Set(conf.map(([e]) => e)).size;  // un blocco per emozione del campione (3 da 19): pause tra i blocchi
+  for (let b = 1; b < blocchi; b++) inizioBlocchi.add(Math.floor(b * conf.length / blocchi));
+  const out = [], viste = new Set();
+  conf.forEach(([e, a, b], i) => {
+    const primo = out.length;
+    if (!viste.has(e)) { viste.add(e); out.push({ tipo: "associa", emozione: e }); }
+    out.push({ tipo: "confronto", emozione: e, a, b });
+    out[primo].pausa = inizioBlocchi.has(i);
+  });
+  return out;
+}
+
+function nuovaSessione() {
+  // lato sx/dx casuale ma salvato, cosi' un ricaricamento mostra lo stesso step
+  Object.assign(dev, { sessione: (dev.sessione ?? -1) + 1, inizio: new Date().toISOString(), counter: 0, ultimo: Date.now(), scelte: [], associazioni: [],
+    lati: passi.map(() => Math.random() < 0.5) });
+  salva();
+  segnala();
+}
+
+// Oltre 30 min dall'ultima scelta (o dall'inizio della sessione) la sessione e' scaduta.
+// Non vale a sessione finita: le scelte complete restano finche' l'invio non riesce.
+function scaduto() {
+  return !dev.completato && dev.counter < passi.length && Date.now() - (dev.ultimo || 0) > TIMEOUT_MS;
+}
+
+// Sessione scaduta o coppia gia' liberata dal server: chiave nuova e nuovo arrivo (giro e campione possono cambiare).
+function riparti() {
+  stato = null; attesa = null; istruzioniViste = false;
+  clearTimeout(timer);
+  localStorage.removeItem(MEMORIA);
+  avvio(true);
+}
+
+// Dice al server che il device e' attivo; se la sua coppia e' gia' stata liberata, riparte con un device nuovo.
+function segnala() {
+  if (Date.now() - ultimoSegnale < SEGNALE_MS) return;
+  ultimoSegnale = Date.now();
+  const key = dev.key;
+  fetch(API, { method: "POST", body: JSON.stringify({ azione: "segnale", key }) })
+    .then(r => r.json()).then(r => { if (r.errore === "device sconosciuto" && dev?.key === key) riparti(); }).catch(() => {});
+}
+
+// Step `counter`: lo step "associa" mostra le stesse foto del confronto che segue (sempre stessa emozione).
+function step(counter) {
+  const p = { ...passi[counter] };
+  if (p.tipo === "associa") {
+    const succ = step(counter + 1);
+    p.sx = succ.sx; p.dx = succ.dx;
+  } else {
+    [p.sx, p.dx] = dev.lati[counter] ? [p.b, p.a] : [p.a, p.b];
+    delete p.a; delete p.b;
+  }
+  return p;
+}
+
+function corrente(ripartita = false) {
+  const n = passi.length;
+  if (dev.completato) return { mac: dev.key, completato: true, step: n, totale: n };
+  if (dev.counter >= n) return { mac: dev.key, completato: false, da_inviare: true, ripartita, step: n, totale: n };
+  return { mac: dev.key, completato: false, da_inviare: false, ripartita, step: dev.counter, totale: n, ...step(dev.counter) };
+}
+
+// --------------------------------------------------------------------------- interfaccia
+
+// niente "indietro": il tasto back del browser resta sulla pagina
+history.pushState(null, "", location.href);
+window.addEventListener("popstate", () => history.pushState(null, "", location.href));
+
+function schermata(id) {
+  area.style.display = id === "area" ? "" : "none";
+  for (const s of ["schermata-invio", "pausa", "riprendi", "fine"]) document.getElementById(s).style.display = s === id ? "flex" : "none";
+}
+
+function avviso(testo) {
+  document.getElementById("avviso").textContent = testo;
+  document.getElementById("avviso").style.display = "block";
+}
+
+const attendi = ms => new Promise(r => setTimeout(r, ms));
+// immagine caricata (load) o fallita (error); gia' completa -> subito
+const caricata = img => new Promise((ok, ko) => {
+  if (img.complete) return img.naturalWidth ? ok() : ko();
+  img.onload = ok;
+  img.onerror = ko;
+});
+
+// Originale al centro, opzioni ai lati in grigio. Step "associa": sotto l'originale compaiono i radio delle emozioni
+// e le opzioni restano grigie; il confronto che segue ha le stesse foto. Confronto: dopo ATTESA_MS le opzioni si sbloccano.
+async function avviaFoto(s) {
+  schermata("area");
+  area.classList.add("bloccato");
+  associa.classList.add("bloccato");
+  associa.classList.toggle("attivo", s.tipo === "associa");
+  area.classList.toggle("con-associa", s.tipo === "associa");  // layout orizzontale: colonna delle emozioni
+  document.querySelectorAll("#a-bottoni input").forEach(r => r.checked = false);
+  // negli URL solo indici: emozione e modello non devono arrivare al partecipante
+  const src = [`../img/robot/${s.emozione}/${s.sx}.jpg`, `../img/originale/${s.emozione}.jpg`, `../img/robot/${s.emozione}/${s.dx}.jpg`];  // foto della v1
+  // foto nuove: nascoste finche' non caricate; stesse foto (confronto dopo l'associazione): nessuna attesa.
+  // Niente img.decode(): in Safari/WebKit a volte non si risolve mai e la pagina restava bloccata.
+  if (FOTO.some((img, i) => img.getAttribute("src") !== src[i])) {
+    riga.classList.add("nascosto");
+    FOTO.forEach((img, i) => img.src = src[i]);
+    const esiti = await Promise.allSettled(FOTO.map(caricata));
+    if (stato !== s) return;  // nel frattempo e' arrivato un altro step
+    if (esiti.some(e => e.status === "rejected")) return avviso("Impossibile caricare le foto: ricarica la pagina.");
+  }
+  riga.classList.remove("nascosto");
+  if (s.tipo === "associa") { associa.classList.remove("bloccato"); inizio = performance.now(); return; }
+  await attendi(ATTESA_MS);
+  if (stato !== s) return;
+  area.classList.remove("bloccato");
+  inizio = performance.now();  // tempo_ms parte quando le opzioni si sbloccano
+}
+
+// istruzioni/pausa: si prosegue con un tasto o con un click/tocco (telefono senza tastiera)
+const prosegui = () => { const f = attesa; attesa = null; if (f) f(); };
+document.addEventListener("keydown", prosegui);
+document.addEventListener("click", prosegui);
+
+// Schermata di testo: per `secondi` mostra `prima` con conto alla rovescia, poi `dopo`; al tasto/click parte `azione`.
+function messaggio(prima, secondi, dopo, s, azione) {
+  schermata("pausa");
+  const t = document.getElementById("pausa");
+  let resto = secondi;
+  (function tick() {
+    if (stato !== s) return;
+    if (resto > 0) { t.innerHTML = `${prima}<br>${resto--}`; setTimeout(tick, 1000); return; }
+    t.innerHTML = `<div>${dopo}</div>`;  // un solo blocco: #pausa e' flex, gli span andrebbero a capo
+    attesa = azione;
+  })();
+}
+
+function mostra(s) {
+  stato = s;
+  attesa = null;
+  if (s.ripartita) avviso("Sono passati più di 30 minuti dall'ultima scelta: la sessione è ripartita dall'inizio.");
+  clearTimeout(timer);
+  document.getElementById("info").textContent = `Device …${s.mac.slice(-8)}`;
+  document.getElementById("progresso").textContent = `Step ${Math.min(s.step + 1, s.totale)} / ${s.totale}`;
+  document.getElementById("barra").style.width = `${100 * s.step / s.totale}%`;
+
+  if (s.completato || s.da_inviare) {
+    FOTO.forEach(i => i.removeAttribute("src"));
+    schermata(s.completato ? "fine" : "schermata-invio");
+    if (s.da_inviare) invia();  // invio automatico
+    return;
+  }
+
+  inviato = false;
+  // dopo almeno una scelta, allo scadere dei 30 min si ricarica lo stato (che sara' ripartito)
+  if (s.step > 0) timer = setTimeout(aggiorna, TIMEOUT_MS + 5000);
+  const avvia = () => avviaFoto(s);
+  const TASTO = "<br>Premi un tasto qualsiasi.";
+  if (s.step === 0 && !istruzioniViste)
+    messaggio("", 0, ISTRUZIONI, s, avvia);
+  else if (s.pausa)  // una sola pausa da 10 s tra un blocco e l'altro
+    messaggio("Ora un attimo di pausa", 10, (s.tipo === "associa" ? "Ora vedrai un'immagine: scegli a quale emozione la associ."
+      : `Si riprende con i confronti: scegli l'espressione più fedele a quella ${POS}.`) + TASTO, s, avvia);
+  else avvia();
+}
+
+// Al rientro con una sessione a meta': "Sì" riprende dallo step corrente, "No" riparte da zero.
+function chiediRipresa(s) {
+  schermata("riprendi");
+  const bottoni = [document.getElementById("si"), document.getElementById("no")];
+  const scelto = () => bottoni.forEach(b => b.disabled = true);  // un solo click
+  bottoni[0].onclick = () => { scelto(); mostra(s); };
+  bottoni[1].onclick = () => {
+    scelto();
+    dev = carica();
+    if (scaduto()) return riparti();
+    if (!dev.completato && dev.counter < passi.length) nuovaSessione();  // sessione +1: nuovi lati; stesso giro e campione
+    mostra(corrente());
+  };
+}
+
+function aggiorna() {
+  dev = carica();
+  if (scaduto()) return riparti();
+  mostra(corrente());
+}
+
+// Registra la risposta dello step corrente (confronto: lato; associazione: risposta). Una sola risposta per step.
+function invioScelta(schermo, dati) {
+  if (inviato || !stato || stato.completato || schermo.classList.contains("bloccato")) return;
+  inviato = true;
+  const tempo_ms = Math.round((performance.now() - inizio) * 10) / 10;
+  schermo.classList.add("bloccato");
+  dev = carica();  // un'altra scheda potrebbe aver cambiato lo stato
+  if (scaduto()) return riparti();  // piu' di 30 minuti dall'ultima decisione: la scelta non vale
+  if (dev.completato || stato.step !== dev.counter) return mostra(corrente());
+  const s = step(dev.counter);
+  dev.counter++;
+  dev.ultimo = Date.now();
+  const comune = { step: dev.counter, e: s.emozione, tempo_ms, timestamp: new Date().toISOString() };
+  if (s.tipo === "confronto") dev.scelte.push({ ...comune, sx: s.sx, dx: s.dx, lato: dati.lato });
+  else dev.associazioni.push({ ...comune, risposta: dati.risposta });
+  salva();
+  segnala();
+  mostra(corrente());
+}
+
+// A fine sessione manda scelte e associazioni al Google Sheet; se la rete fallisce riprova ogni 3 s (il server ignora i doppi invii).
+async function invia() {
+  try {
+    const r = await (await fetch(API, { method: "POST",
+      body: JSON.stringify({ azione: "invia", key: dev.key, inizio: dev.inizio, scelte: dev.scelte, associazioni: dev.associazioni }) })).json();
+    if (!r.ok) return avviso(`Errore nel salvataggio (${r.errore}): non chiudere la pagina e chiama lo sperimentatore.`);
+    Object.assign(dev, { completato: true, scelte: [], associazioni: [] });
+    salva();
+    mostra(corrente());
+  } catch (e) {
+    setTimeout(() => { if (stato && stato.da_inviare) invia(); }, 3000);
+  }
+}
+
+document.getElementById("b-sx").addEventListener("click", () => invioScelta(area, { lato: "sx" }));
+document.getElementById("b-dx").addEventListener("click", () => invioScelta(area, { lato: "dx" }));
+// radio button: selezionare un pallino invia subito la risposta
+for (const [valore, testo] of Object.entries(EMOZIONI_IT)) {
+  const l = document.createElement("label"), r = document.createElement("input");
+  r.type = "radio"; r.name = "emozione"; r.value = valore;
+  r.addEventListener("change", () => invioScelta(associa, { risposta: valore }));
+  l.append(r, testo);
+  document.getElementById("a-bottoni").append(l);
+}
+
+// Primo caricamento: un device nuovo mostra le istruzioni e solo al primo tocco chiede al server giro e campione (prima coppia libera);
+// se c'e' una sessione a meta' chiede se riprenderla.
+async function avvio(ripartita = false) {
+  dev = carica();
+  if (dev?.confronti) {
+    passi = piano(dev.confronti);
+    if (scaduto()) { localStorage.removeItem(MEMORIA); dev = null; ripartita = true; }
+  }
+  if (!dev) {
+    dev = { key: `ck-${crypto.randomUUID()}` };
+    salva();  // chiave salvata prima della richiesta: ricaricare o riprovare non crea un device nuovo
+  }
+  if (!dev.confronti) {
+    // la coppia si chiede solo dopo il primo tocco sulle istruzioni: le anteprime dei link (es. WhatsApp), che caricano
+    // la pagina senza toccarla, non occupano coppie
+    if (!istruzioniViste) {
+      if (ripartita) avviso("Sono passati più di 30 minuti dall'ultima scelta: la sessione è ripartita dall'inizio.");
+      document.getElementById("info").textContent = "";
+      const s0 = stato = {};
+      messaggio("", 0, ISTRUZIONI, s0, () => {
+        istruzioniViste = true;
+        document.getElementById("pausa").innerHTML = "<div>Caricamento…</div>";
+        avvio(ripartita);
+      });
+      return;
+    }
+    try {
+      const r = await (await fetch(API, { method: "POST", body: JSON.stringify({ azione: "arrivo", key: dev.key }) })).json();
+      if (!r.confronti) throw new Error(r.errore);
+      Object.assign(dev, { giro: r.giro, campione: r.campione, confronti: r.confronti });
+    } catch (e) {
+      setTimeout(() => avvio(ripartita), 3000);  // rete o server non raggiungibili: riprova
+      return;
+    }
+  }
+  passi = piano(dev.confronti);
+  if (dev.sessione === undefined) nuovaSessione();
+  const s = corrente(ripartita);
+  s.step > 0 && !s.completato && !s.da_inviare ? chiediRipresa(s) : mostra(s);
+}
+avvio();
+</script>
+</body>
+</html>
