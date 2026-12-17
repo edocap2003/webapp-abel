@@ -75,8 +75,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   assert.deepEqual(fogli.risultati.righe[2].slice(0, 9),
     [dev[3].key, 0, 3, 2, MODELLI[a], 500, ["ANGER", "DISGUST", "FEAR", "JOY", "SADNESS", "SURPRISE"][e], MODELLI[a], MODELLI[b2]]);
   assert.ok(fogli.dispositivi.righe[4][4]);  // completato
-  assert.deepEqual(fogli.dispositivi.righe[0].slice(5), ["ultimo", "durata_minuti"]);
-  assert.equal(fogli.dispositivi.righe[4][6], 11.4);  // 114 risposte ogni 6 s dall'inizio = 11,4 min
+  assert.deepEqual(fogli.dispositivi.righe[0].slice(5), ["ultimo", "durata"]);
+  assert.equal(fogli.dispositivi.righe[4][6], "11 min, 24 sec");  // 114 risposte ogni 6 s dall'inizio
   assert.deepEqual(post({ ...sessione(dev[7]), inizio: undefined }), { ok: true });  // pagina vecchia senza inizio
   assert.equal(fogli.dispositivi.righe[8][6], "");
 

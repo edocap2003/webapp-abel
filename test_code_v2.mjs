@@ -39,7 +39,8 @@ assert.deepEqual(post(ok), { ok: true });  // doppio invio ignorato
 assert.equal(fogli.risultati.righe.length - 1, 57);
 assert.equal(fogli.risultati_associazione.righe.length - 1, 3);
 const D = fogli.dispositivi.righe, rigaDi = k => D.find(r => r[0] === k);
-assert.equal(rigaDi(dev[3].key)[6], 5.7);  // 57 risposte ogni 6 s dall'inizio = 5,7 min
+assert.equal(rigaDi(dev[3].key)[6], "5 min, 42 sec");  // 57 risposte ogni 6 s dall'inizio
+assert.equal(D[0][6], "durata");
 
 // scadenza: coppia liberata e riassegnata al prossimo arrivo, con gli stessi confronti
 const vecchio = new Date(Date.now() - 40 * 60 * 1000);

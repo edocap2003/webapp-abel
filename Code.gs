@@ -11,7 +11,7 @@ Il sito statico (docs/) chiama doPost con:
 Fogli (creati al primo uso):
   campioni                 una riga per campione: giro, campione, confronti [[emozione, modello_a, modello_b], ...] (indici)
   dispositivi              una riga per device: key, giro, campione, arrivo, completato, ultimo (ultimo segnale),
-                           durata_minuti (minuti dall'apertura della sessione all'ultima risposta, orologio del browser)
+                           durata ("X min, Y sec" dall'apertura della sessione all'ultima risposta, orologio del browser)
                            a ogni arrivo si eliminano i device non completati senza segnali da piu' di 32 min: la coppia torna libera
   scaduti                  le righe eliminate da dispositivi (key, giro, campione, arrivo, ultimo, eliminato)
   risultati                come risultati.json della versione Flask
@@ -55,7 +55,7 @@ function foglio(nome, intestazione) {
 function dispositivi() {
   const disp = foglio("dispositivi", ["key", "giro", "campione", "arrivo", "completato", "ultimo"]);
   if (disp.getRange(1, 6).getValue() !== "ultimo") disp.getRange(1, 6).setValue("ultimo");  // foglio creato prima di "ultimo"
-  if (disp.getRange(1, 7).getValue() !== "durata_minuti") disp.getRange(1, 7).setValue("durata_minuti");
+  if (disp.getRange(1, 7).getValue() !== "durata") disp.getRange(1, 7).setValue("durata");  // prima "durata_minuti"
   return disp;
 }
 
@@ -179,7 +179,7 @@ function invia(body) {
   ra.getRange(ra.getLastRow() + 1, 1, righeA.length, righeA[0].length).setValues(righeA);
   disp.getRange(rd, 5).setValue(new Date());
   // durata: inizio e risposte con lo stesso orologio (browser); dato non valido o pagina vecchia senza inizio -> vuoto
-  const durata = (Math.max(...[...scelte, ...associazioni].map(s => Date.parse(s.timestamp))) - Date.parse(body.inizio)) / 60000;
-  disp.getRange(rd, 7).setValue(durata >= 0 && durata < 24 * 60 ? Math.round(durata * 10) / 10 : "");
+  const sec = Math.round((Math.max(...[...scelte, ...associazioni].map(s => Date.parse(s.timestamp))) - Date.parse(body.inizio)) / 1000);
+  disp.getRange(rd, 7).setValue(sec >= 0 && sec < 24 * 3600 ? `${Math.floor(sec / 60)} min, ${sec % 60} sec` : "");
   return { ok: true };
 }
