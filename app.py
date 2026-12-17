@@ -12,8 +12,8 @@ I confronti sono riordinati in modo che l'emozione cambi a ogni confronto. Prima
 confronto di ogni emozione: test di associazione (foto originale -> quale emozione?), 6 in tutto.
 Il campione e' diviso in 6 blocchi (17 o 18 confronti); tra un blocco e l'altro una pausa di 10 s.
 
-Confronto: in alto l'originale (replay_photos/original/<emozione>.jpg), sotto due modelli
-(replay_photos/retargeted/<modello>/<emozione>.jpg).
+Confronto: in alto l'originale (replay_photos_abel/original/<emozione>.jpg), sotto due modelli
+(replay_photos_abel/retargeted/<modello>/<emozione>.jpg).
 Il device e' identificato dal MAC address (tabella ARP), con fallback "ck-<uuid>" in cookie.
 A fine sessione le scelte vanno in risultati.json, le associazioni in risultati_associazione.json.
 
@@ -45,7 +45,7 @@ OUTPUT_ASSOCIAZIONE = DATA_DIR / "risultati_associazione.json"  # risposte del t
 CAMPIONI_FILE = DATA_DIR / "campioni.json"                     # giri di campioni (uno nuovo ogni 10 device)
 
 # foto condivise con la V1
-IMG_DIR = Path(__file__).resolve().parent.parent / "webapp" / "replay_photos"
+IMG_DIR = Path(__file__).resolve().parent.parent / "webapp" / "replay_photos_abel"
 ORIGINALI = IMG_DIR / "original"           # ground truth
 RETARGETED = IMG_DIR / "retargeted"        # una cartella per modello
 IMG_EXT = ".jpg"

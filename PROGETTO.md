@@ -58,7 +58,7 @@ webapp_v2/
   test_analisi.py      test di analisi_bt.py con dati simulati (python3 test_analisi.py)
 ```
 
-- Foto lette da `../webapp/replay_photos/` (condivise con la V1).
+- Foto lette da `../webapp/replay_photos_abel/` (condivise con la V1).
 - Porta **8001** (`http://<ip-del-computer>:8001`); la V1 usa la 8000, possono girare insieme.
 - Identità device (MAC / cookie `ck-<uuid>`), timeout 30 min, stato persistente: come V1.
 

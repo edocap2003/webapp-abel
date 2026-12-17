@@ -20,7 +20,7 @@ Se cambiano emozioni o modelli serve un foglio nuovo: i campioni salvati usano g
 */
 
 const EMOZIONI = ["ANGER", "DISGUST", "FEAR", "JOY", "SADNESS", "SURPRISE"];
-// stesso ordine di docs/img/robot/<emozione>/<indice>.jpg (cartelle di replay_photos/retargeted in ordine alfabetico)
+// stesso ordine di docs/img/robot/<emozione>/<indice>.jpg (cartelle di replay_photos_abel/retargeted in ordine alfabetico)
 const MODELLI = ["dlib", "facexformer", "insightface", "livelink", "maxine", "maxine_sl", "mediapipe_arkit",
   "mediapipe_arkit_sl", "mediapipe_mesh", "mediapipe_mesh_sl", "openface2_au", "openface2_kp", "openface3_au",
   "openface3_kp", "pipnet", "pyfeat_au", "pyfeat_kp", "spiga", "tddfa"];
