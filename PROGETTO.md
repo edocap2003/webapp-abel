@@ -52,6 +52,9 @@ webapp_v2/
   docs/                versione statica (GitHub Pages), vedi §7
   Code.gs              backend Google Apps Script della versione statica
   test_code.mjs        test di Code.gs (node test_code.mjs)
+  potenza.py           simulazione: quanti partecipanti servono (§8)
+  analisi_bt.py        analisi dei risultati con Bradley-Terry (§8)
+  test_analisi.py      test di analisi_bt.py con dati simulati (python3 test_analisi.py)
 ```
 
 - Foto lette da `../webapp/replay_photos/` (condivise con la V1).
@@ -90,3 +93,28 @@ webapp_v2/
   - emozioni o modelli diversi: foglio nuovo, ricopiare le foto in `docs/img`, aggiornare `MODELLI` in `Code.gs`.
   - un'apertura di prova da un browser nuovo occupa un campione: se non completata si libera da sola dopo 32 min; se completata, cancellarne le righe in `dispositivi` e nei fogli dei risultati.
   - foglio in formato italiano: `tempo_ms` con la virgola (es. `500,1`).
+
+## 8. Analisi statistica
+
+> Aggiunta il 2026-12-17. Scopo: dire quale dei 19 modelli è il migliore.
+
+- **Modello di Bradley–Terry**: P(sx batte dx) = logistica(forza_sx − forza_dx + lato). Stimato come regressione logistica (`statsmodels`), con errori standard raggruppati per partecipante: le scelte della stessa persona non sono indipendenti (gusti, abitudini, stanchezza). L'emozione che cambia a ogni step toglie solo la dipendenza tra step vicini.
+- **`analisi_bt.py`**: legge il CSV del foglio `risultati` (File → Scarica → CSV, salvato come `risultati.csv`; i `*.csv` sono esclusi da Git). Passi:
+  1. forze tutte uguali? Wald raggruppato in versione F (il chi2 con ~50 partecipanti dava il 43% di falsi positivi; la F il 4%, verificato in simulazione);
+  2. classifica: forze (logit, media 0), errori standard, vittorie osservate; controllo della dipendenza: rapporto tra errori standard raggruppati e "ingenui" ed effetto del disegno (confronti equivalenti indipendenti);
+  3. il primo contro ciascuno degli altri 18: Wald con t a (partecipanti − 1) gdl, correzione di Holm → "batte tutti" sì/no;
+  4. probabilità di essere il migliore: bootstrap sui partecipanti (2000);
+  5. interazione modello × emozione (la classifica cambia tra emozioni?): rapporto di verosimiglianza con correzione di Rao-Scott (90 parametri: troppi per un Wald raggruppato con ~50 partecipanti);
+  6. classifiche per emozione, solo descrittive.
+- **Quanti partecipanti** (`potenza.py`; potenza ≥ 80% di riconoscere il migliore con il passo 3):
+
+  | il migliore batte il secondo… | classifica generale | per emozione |
+  |---|---|---|
+  | 65% delle volte | ~36 | ~135 |
+  | 60% | ~57 (con 54: 78%) | ~270 |
+  | 55% | > 108 | > 432 |
+
+  Ipotesi: altri modelli distribuiti sotto il secondo (secondo vs ultimo ~82%), gusti personali con dev. std. 0,3 in logit, preferenza per il lato sinistro 0,1, stesso migliore per tutte le emozioni; 300 simulazioni per casella.
+- **Piano**: almeno 54 partecipanti con sessione completata (6 giri). I primi 18–27 servono solo a stimare il distacco tra primo e secondo e a rifare `potenza.py`; il numero finale si fissa prima e il test si fa una volta sola alla fine (niente stop appena significativo).
+- **Da decidere**: se escludere chi sbaglia molte risposte nel test di associazione (va deciso prima di guardare i risultati).
+- Prima dell'analisi togliere dal CSV le sessioni di prova.
