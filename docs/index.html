@@ -122,6 +122,9 @@ let timer = null;      // dopo 30 min senza scelte la sessione riparte da zero
 const TIMEOUT_MS = 30 * 60 * 1000;
 const SEGNALE_MS = 60 * 1000;  // al piu' un segnale al minuto al server (che libera la coppia dopo 32 min senza segnali)
 let ultimoSegnale = 0;
+const POS = '<span class="no-vert">al centro</span><span class="vert">in alto</span>';  // dove sta l'originale nel layout
+const ISTRUZIONI = `Scegli la freccia a destra o a sinistra in base a quale espressione ti sembra replicare in maniera più fedele l'espressione ${POS}.<br>Ogni tanto ci sarà una pausa e una breve domanda sulle emozioni.<br>Premi un tasto per continuare.`;
+let istruzioniViste = false;  // device nuovo: istruzioni gia' confermate prima di chiedere la coppia al server
 
 const carica = () => JSON.parse(localStorage.getItem(MEMORIA) || "null");
 const salva = () => localStorage.setItem(MEMORIA, JSON.stringify(dev));
@@ -181,7 +184,7 @@ function scaduto() {
 
 // Sessione scaduta o coppia gia' liberata dal server: chiave nuova e nuovo arrivo (giro e campione possono cambiare).
 function riparti() {
-  stato = null; attesa = null;
+  stato = null; attesa = null; istruzioniViste = false;
   clearTimeout(timer);
   localStorage.removeItem(MEMORIA);
   avvio(true);
@@ -307,9 +310,8 @@ function mostra(s) {
   if (s.step > 0) timer = setTimeout(aggiorna, TIMEOUT_MS + 5000);
   const avvia = () => avviaFoto(s);
   const TASTO = "<br>Premi un tasto qualsiasi.";
-  const POS = '<span class="no-vert">al centro</span><span class="vert">in alto</span>';  // dove sta l'originale nel layout
-  if (s.step === 0)
-    messaggio("", 0, `Scegli la freccia a destra o a sinistra in base a quale espressione ti sembra replicare in maniera più fedele l'espressione ${POS}.<br>Ogni tanto ci sarà una pausa e una breve domanda sulle emozioni.<br>Premi un tasto per continuare.`, s, avvia);
+  if (s.step === 0 && !istruzioniViste)
+    messaggio("", 0, ISTRUZIONI, s, avvia);
   else if (s.pausa)  // una sola pausa da 10 s tra un blocco e l'altro
     messaggio("Ora un attimo di pausa", 10, (s.tipo === "associa" ? "Ora vedrai un'immagine: scegli a quale emozione la associ."
       : `Si riprende con i confronti: scegli l'espressione più fedele a quella ${POS}.`) + TASTO, s, avvia);
@@ -382,7 +384,8 @@ for (const [valore, testo] of Object.entries(EMOZIONI_IT)) {
   document.getElementById("a-bottoni").append(l);
 }
 
-// Primo caricamento: un device nuovo chiede al server giro e campione (prima coppia libera); se c'e' una sessione a meta' chiede se riprenderla.
+// Primo caricamento: un device nuovo mostra le istruzioni e solo al primo tocco chiede al server giro e campione (prima coppia libera);
+// se c'e' una sessione a meta' chiede se riprenderla.
 async function avvio(ripartita = false) {
   dev = carica();
   if (dev?.confronti) {
@@ -394,6 +397,19 @@ async function avvio(ripartita = false) {
     salva();  // chiave salvata prima della richiesta: ricaricare o riprovare non crea un device nuovo
   }
   if (!dev.confronti) {
+    // la coppia si chiede solo dopo il primo tocco sulle istruzioni: le anteprime dei link (es. WhatsApp), che caricano
+    // la pagina senza toccarla, non occupano coppie
+    if (!istruzioniViste) {
+      if (ripartita) avviso("Sono passati più di 30 minuti dall'ultima scelta: la sessione è ripartita dall'inizio.");
+      document.getElementById("info").textContent = "";
+      const s0 = stato = {};
+      messaggio("", 0, ISTRUZIONI, s0, () => {
+        istruzioniViste = true;
+        document.getElementById("pausa").innerHTML = "<div>Caricamento…</div>";
+        avvio(ripartita);
+      });
+      return;
+    }
     try {
       const r = await (await fetch(API, { method: "POST", body: JSON.stringify({ azione: "arrivo", key: dev.key }) })).json();
       if (!r.confronti) throw new Error(r.errore);

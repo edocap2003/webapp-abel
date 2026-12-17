@@ -74,7 +74,7 @@ webapp_v2/
 
 - **Sito**: `docs/` pubblicato su https://edocap2003.github.io/webapp-abel/ (repo `webapp-abel` pubblico, Pages da `main` → `/docs`).
 - **Backend**: `Code.gs` nel progetto Apps Script del Google Sheet "webapp-abel", distribuito come App web (esegui come: me; accesso: chiunque). URL in `docs/index.html` (`const API`).
-- **Browser** (`docs/index.html`): calcola il piano degli step (stesso algoritmo di `app.py`, verificato identico), tiene lo stato del device in `localStorage` (chiave, giro, campione, step, lati, scelte), ripresa Sì/No.
+- **Browser** (`docs/index.html`): calcola il piano degli step (stesso algoritmo di `app.py`, verificato identico), tiene lo stato del device in `localStorage` (chiave, giro, campione, step, lati, scelte), ripresa Sì/No. Un device nuovo chiede la coppia al server (`arrivo`) solo al primo tocco sulle istruzioni: le anteprime dei link (es. WhatsApp), che caricano la pagina senza toccarla, non occupano coppie.
   - chiave `ck-<uuid>` generata e salvata nel browser **prima** della richiesta `arrivo`: ricaricare o riprovare non crea un device nuovo.
   - `segnale` al server dopo le scelte (al più uno al minuto, in background).
   - sessione scaduta (30 min dall'ultima scelta o dall'inizio) o server che risponde "device sconosciuto": chiave buttata, nuovo `arrivo` (giro e campione possono cambiare), avviso "la sessione è ripartita".
@@ -92,7 +92,7 @@ webapp_v2/
 - **Manutenzione**:
   - dopo modifiche a `Code.gs`: incollarlo nell'editor Apps Script, poi Gestisci deployment → Modifica → Nuova versione (stesso URL).
   - emozioni o modelli diversi: foglio nuovo, ricopiare le foto in `docs/img`, aggiornare `MODELLI` in `Code.gs`.
-  - un'apertura di prova da un browser nuovo occupa un campione: se non completata si libera da sola dopo 32 min; se completata, cancellarne le righe in `dispositivi` e nei fogli dei risultati.
+  - un'apertura di prova da un browser nuovo occupa un campione (dopo il tocco sulle istruzioni): se non completata si libera da sola dopo 32 min; se completata, cancellarne le righe in `dispositivi` e nei fogli dei risultati.
   - foglio in formato italiano: `tempo_ms` con la virgola (es. `500,1`).
 
 ## 8. Analisi statistica
