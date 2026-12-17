@@ -48,6 +48,24 @@
     #sotto > button { font-size: 28px; padding: 6px 0; }
     #associa { grid-area: 1 / 4 / 3 / 5; align-self: center; text-align: left; }
   }
+  /* telefono in verticale: originale grande in alto, sotto le due opzioni con le frecce, poi le emozioni su 2 colonne */
+  .vert { display: none; }
+  @media (orientation: portrait) {
+    .vert { display: inline; }
+    .no-vert { display: none; }
+    #area { --foto: min(calc((100vw - 52px) / 2), calc((100vh - 320px) / 2.2)); display: grid; gap: 10px 12px;
+      grid-template-columns: repeat(2, var(--foto)); align-content: center; justify-content: center; }
+    #area > * { width: auto; }
+    #riga, #sotto { display: contents; }
+    .centro { grid-area: 1 / 1 / 2 / 3; justify-self: center; width: calc(var(--foto) * 1.2); }
+    .opz:first-child { grid-area: 2 / 1; }
+    .opz:last-child { grid-area: 2 / 2; }
+    #b-sx { grid-area: 3 / 1; }
+    #b-dx { grid-area: 3 / 2; }
+    #sotto > button { font-size: 28px; padding: 6px 0; }
+    #associa { grid-area: 4 / 1 / 5 / 3; }
+    #a-bottoni { display: inline-grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; column-gap: 20px; }
+  }
   .schermata { display: none; flex: 1; flex-direction: column; gap: 20px; align-items: center; justify-content: center; font-size: 22px; text-align: center; padding: 20px; }
 </style>
 </head>
@@ -64,7 +82,7 @@
   </div>
   <div id="sotto">
     <button id="b-sx" aria-label="Scegli sinistra">&larr;</button>
-    <div id="associa" class="bloccato">A quale emozione associ l'immagine al centro?<br><div id="a-bottoni"></div></div>
+    <div id="associa" class="bloccato">A quale emozione associ l'immagine <span class="no-vert">al centro</span><span class="vert">in alto</span>?<br><div id="a-bottoni"></div></div>
     <button id="b-dx" aria-label="Scegli destra">&rarr;</button>
   </div>
 </div>
@@ -250,7 +268,7 @@ function messaggio(prima, secondi, dopo, s, azione) {
   (function tick() {
     if (stato !== s) return;
     if (resto > 0) { t.innerHTML = `${prima}<br>${resto--}`; setTimeout(tick, 1000); return; }
-    t.innerHTML = dopo;
+    t.innerHTML = `<div>${dopo}</div>`;  // un solo blocco: #pausa e' flex, gli span andrebbero a capo
     attesa = azione;
   })();
 }
@@ -276,11 +294,12 @@ function mostra(s) {
   if (s.step > 0) timer = setTimeout(aggiorna, TIMEOUT_MS + 5000);
   const avvia = () => avviaFoto(s);
   const TASTO = "<br>Premi un tasto qualsiasi.";
+  const POS = '<span class="no-vert">al centro</span><span class="vert">in alto</span>';  // dove sta l'originale nel layout
   if (s.step === 0)
-    messaggio("", 0, "Scegli la freccia a destra o a sinistra in base a quale espressione ti sembra replicare in maniera più fedele l'espressione in alto.<br>Ogni tanto ci sarà una pausa e una breve domanda sulle emozioni.<br>Premi un tasto per continuare.", s, avvia);
+    messaggio("", 0, `Scegli la freccia a destra o a sinistra in base a quale espressione ti sembra replicare in maniera più fedele l'espressione ${POS}.<br>Ogni tanto ci sarà una pausa e una breve domanda sulle emozioni.<br>Premi un tasto per continuare.`, s, avvia);
   else if (s.pausa)  // una sola pausa da 15 s tra un blocco e l'altro
     messaggio("Ora un attimo di pausa", 15, (s.tipo === "associa" ? "Ora vedrai un'immagine: scegli a quale emozione la associ."
-      : "Si riprende con i confronti: scegli l'espressione più fedele a quella in alto.") + TASTO, s, avvia);
+      : `Si riprende con i confronti: scegli l'espressione più fedele a quella ${POS}.`) + TASTO, s, avvia);
   else avvia();
 }
 
