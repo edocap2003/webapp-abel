@@ -120,26 +120,19 @@ webapp_v2/
 - **Da decidere**: se escludere chi sbaglia molte risposte nel test di associazione (va deciso prima di guardare i risultati).
 - Prima dell'analisi togliere dal CSV le sessioni di prova.
 
-## 9. Versione v2 (57 confronti)
+## 9. Versione v2 (numero di scelte a scelta del partecipante)
 
-> Aggiunta il 2026-12-17. Scopo: dimezzare la durata (~6 min invece di ~12). La versione da 114 resta online invariata.
+> Aggiunta il 2026-12-17 (57 confronti fissi); dal 2026-12-17 il partecipante sceglie quante scelte fare. La v1 resta online invariata.
 
 - **Link**: https://edocap2003.github.io/webapp-abel/v2/ (pagina `docs/v2/index.html`, foto prese da `docs/img`).
-- **Dati**: Google Sheet separato "webapp-abel-v2", stessi fogli e colonne della v1; backend `Code_v2.gs` (deployment proprio, URL in `API` della pagina). Foglio id `1uZ6ThIwVAKaQfu34RfV5RlXuuNXo5ANqCGjwpovl1dw`, progetto Apps Script "webapp-abel-v2" (id `1MCnWuYMh3LIGbq9ZhdL5oYUlq4sjOCbUzVlVdAA7FSjbgw-F-sAQF-8s`), deployment versione 2 del 17/12/2026 (durata come "X min, Y sec").
-- **Campioni**: un'emozione non si può dimezzare restando bilanciata (19 modelli, dispari: il minimo è un ciclo da 19 confronti). Ogni campione ha quindi **3 emozioni intere** = 57 confronti, ogni modello 2 volte per emozione. Per ogni ciclo k (9 per emozione, come v1) le 6 emozioni sono divise a caso in due terne: campioni 2k e 2k+1 complementari. Giro = **18 campioni** (giro 0: campioni 0..17), copre ancora le 1026 coppie senza ripetizioni.
-- **Sessione**: 60 step = 57 confronti + 3 associazioni (solo le emozioni del campione, prima del loro primo confronto); 3 blocchi da 19, 2 pause da 10 s. Validazione in `invia`: un'associazione per ogni emozione del campione.
-- **Browser**: chiave di localStorage `lab_training_v2_57` (stesso dominio della v1: stati separati).
+- **Dati**: Google Sheet separato "webapp-abel-v2"; backend `Code_v2.gs` (deployment proprio, URL in `API` della pagina). Foglio id `1uZ6ThIwVAKaQfu34RfV5RlXuuNXo5ANqCGjwpovl1dw`, progetto Apps Script "webapp-abel-v2" (id `1MCnWuYMh3LIGbq9ZhdL5oYUlq4sjOCbUzVlVdAA7FSjbgw-F-sAQF-8s`), deployment versione 3 del 17/12/2026. Foglio ripulito al passaggio: schede `campioni` e `coppie_saltate` eliminate (backup in `data/`).
+- **Scelta iniziale**: dopo le istruzioni il partecipante sceglie 120 (~15 min), 100 (~12,5 min), 80 (~10 min) o 60 (~7,5 min) scelte = 6/5/4/3 emozioni (per emozione 19 confronti + 1 associazione). Solo dopo la scelta il browser chiede i confronti al server (le anteprime dei link non occupano niente).
+- **Unità**: le coppie di ogni emozione sono divise in 9 cicli hamiltoniani da 19 confronti (come v1, ogni modello 2 volte). Unità = (giro, ciclo, emozione); un giro = 9 cicli × 6 emozioni = 54 unità = tutte le 1026 coppie. Ogni partecipante prende un'unità per ciascuna delle sue emozioni: prima le unità libere più vecchie (emozioni tenute fuori dai precedenti o liberate da sessioni scadute), poi, nello stesso ciclo, emozioni in ordine casuale. Quindi le emozioni escluse vanno con priorità ai partecipanti successivi.
+- **Fogli**: `cicli` (giro, ciclo, confronti delle 6 emozioni); `dispositivi` (key, unita, arrivo, completato, ultimo, durata, `emozioni_escluse`); `scaduti`; `da_riassegnare` (unità arretrate in attesa: giro, ciclo, emozione; riscritto a ogni arrivo); `risultati` e `risultati_associazione` con giro e ciclo dell'unità.
+- **Sessione**: confronti a emozione alterna, associazione prima del primo confronto di ogni emozione, un blocco da 19 per emozione con pause da 10 s tra i blocchi. Validazione in `invia`: confronti esattamente quelli delle unità, un'associazione per emozione.
+- **Browser**: chiave di localStorage `lab_training_v2_scelta`.
 - **Test**: `node test_code_v2.mjs`.
-- **Quanti partecipanti** (`potenza.py`, stesse ipotesi della §8; ogni partecipante vede metà delle emozioni):
-
-  | il migliore batte il secondo… | classifica generale | per emozione |
-  |---|---|---|
-  | 65% delle volte | ~45 (con 54: 90%) | ~270 |
-  | 60% | ~105 (con 108: 82%) | ~540 |
-  | 55% | > 144 | > 648 |
-
-  Circa il doppio dei partecipanti della v1, ognuno con metà confronti: a parità di confronti totali la potenza è simile.
-- **Foglio**: `coppie_saltate` creato a mano con la formula della v1 (separatori `;`, foglio in italiano).
+- **Quanti partecipanti**: non ristimato per il numero variabile di emozioni (`potenza.py` simula solo 6 o 3 emozioni fisse: con 3 fisse servivano ~45 partecipanti al 65%, ~105 al 60%).
 
 ## 10. Versione v3 ("chi vince regna", 114 step)
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lab Training V2 (57)</title>
+<title>Lab Training V2</title>
 <style>
   :root { --bg: #f4f4f2; --fg: #1d1d1b; --muted: #77756f; --accent: #2f6fdb; --card: #ffffff; }
   * { box-sizing: border-box; }
@@ -70,6 +70,7 @@
     #associa { grid-area: 4 / 1 / 5 / 3; }
     #a-bottoni { display: inline-grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; column-gap: 20px; }
   }
+  #quante > div { display: flex; flex-direction: column; gap: 12px; }
   .schermata { display: none; flex: 1; flex-direction: column; gap: 20px; align-items: center; justify-content: center; font-size: 22px; text-align: center; padding: 20px; }
 </style>
 </head>
@@ -92,6 +93,12 @@
 </div>
 <div id="schermata-invio" class="schermata">Test finito.<br>Aspetta qualche secondo prima di chiudere la pagina.</div>
 <div id="pausa" class="schermata"></div>
+<div id="quante" class="schermata">Quante scelte vuoi fare?<div>
+  <button data-emozioni="6">120 scelte (~15 min)</button>
+  <button data-emozioni="5">100 scelte (~12,5 min)</button>
+  <button data-emozioni="4">80 scelte (~10 min)</button>
+  <button data-emozioni="3">60 scelte (~7,5 min)</button>
+</div></div>
 <div id="riprendi" class="schermata">Riprendiamo da dove eravamo rimasti?<div><button id="si">Sì</button><button id="no">No</button></div></div>
 <div id="fine" class="schermata">Ora puoi chiudere la pagina.</div>
 
@@ -99,7 +106,7 @@
 <script>
 // URL della Web App di Google Apps Script del foglio "webapp-abel-v2" (vedi Code_v2.gs)
 const API = "https://script.google.com/macros/s/AKfycbzVJ0Mh6dGDNgXwvFZddlog9zT9OcefvavTgf-nfSBdk8WtctnGqopDsyatPh8auwAjsA/exec";
-const MEMORIA = "lab_training_v2_57";  // chiave di localStorage (diversa dalla versione da 114: stesso dominio)
+const MEMORIA = "lab_training_v2_scelta";  // chiave di localStorage (diversa da v1, v3 e dalla v2 da 57 fissi: stesso dominio)
 const area = document.getElementById("area");
 const iSx = document.getElementById("i-sx"), iCentro = document.getElementById("i-centro"), iDx = document.getElementById("i-dx");
 const FOTO = [iSx, iCentro, iDx];
@@ -108,8 +115,8 @@ const ATTESA_MS = 1000;  // opzioni in grigio prima di poter scegliere
 // radio del test di associazione: valore inviato -> testo mostrato
 const EMOZIONI_IT = { ANGER: "Rabbia", DISGUST: "Disgusto", FEAR: "Paura", JOY: "Gioia", SADNESS: "Tristezza", SURPRISE: "Sorpresa" };
 const associa = document.getElementById("associa");
-// dev = {key, giro, campione, confronti, sessione, inizio, counter, ultimo, lati, scelte, associazioni, completato}
-// Giro e campione restano gli stessi anche quando il device riparte da zero (timeout o "No" al rientro).
+// dev = {key, emozioni, confronti, sessione, inizio, counter, ultimo, lati, scelte, associazioni, completato}
+// I confronti restano gli stessi anche quando il device riparte da zero ("No" al rientro).
 let dev = null;
 let passi = null;      // sequenza degli step del campione del device
 let stato = null;      // step corrente mostrato
@@ -226,7 +233,7 @@ window.addEventListener("popstate", () => history.pushState(null, "", location.h
 
 function schermata(id) {
   area.style.display = id === "area" ? "" : "none";
-  for (const s of ["schermata-invio", "pausa", "riprendi", "fine"]) document.getElementById(s).style.display = s === id ? "flex" : "none";
+  for (const s of ["schermata-invio", "pausa", "quante", "riprendi", "fine"]) document.getElementById(s).style.display = s === id ? "flex" : "none";
 }
 
 function avviso(testo) {
@@ -383,7 +390,19 @@ for (const [valore, testo] of Object.entries(EMOZIONI_IT)) {
   document.getElementById("a-bottoni").append(l);
 }
 
-// Primo caricamento: un device nuovo mostra le istruzioni e solo al primo tocco chiede al server giro e campione (prima coppia libera);
+// Scelta del numero di emozioni (6/5/4/3 = 120/100/80/60 scelte); poi si chiedono i confronti al server.
+function scegliQuante(ripartita) {
+  schermata("quante");
+  document.querySelectorAll("#quante button").forEach(b => b.onclick = () => {
+    dev.emozioni = +b.dataset.emozioni;
+    salva();
+    schermata("pausa");
+    document.getElementById("pausa").innerHTML = "<div>Caricamento…</div>";
+    avvio(ripartita);
+  });
+}
+
+// Primo caricamento: un device nuovo mostra le istruzioni, poi la scelta di quante scelte fare, e solo dopo chiede i confronti;
 // se c'e' una sessione a meta' chiede se riprenderla.
 async function avvio(ripartita = false) {
   dev = carica();
@@ -404,15 +423,15 @@ async function avvio(ripartita = false) {
       const s0 = stato = {};
       messaggio("", 0, ISTRUZIONI, s0, () => {
         istruzioniViste = true;
-        document.getElementById("pausa").innerHTML = "<div>Caricamento…</div>";
         avvio(ripartita);
       });
       return;
     }
+    if (!dev.emozioni) return scegliQuante(ripartita);
     try {
-      const r = await (await fetch(API, { method: "POST", body: JSON.stringify({ azione: "arrivo", key: dev.key }) })).json();
+      const r = await (await fetch(API, { method: "POST", body: JSON.stringify({ azione: "arrivo", key: dev.key, emozioni: dev.emozioni }) })).json();
       if (!r.confronti) throw new Error(r.errore);
-      Object.assign(dev, { giro: r.giro, campione: r.campione, confronti: r.confronti });
+      dev.confronti = r.confronti;
     } catch (e) {
       setTimeout(() => avvio(ripartita), 3000);  // rete o server non raggiungibili: riprova
       return;

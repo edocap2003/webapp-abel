@@ -11,6 +11,7 @@ export function crea(file = "Code.gs") {
     righe,
     appendRow: r => righe.push([...r]),
     deleteRow: r => righe.splice(r - 1, 1),
+    clearContents: () => { righe.length = 0; },
     getLastRow: () => righe.length,
     getRange: (r, c, nr = 1, nc = 1) => ({
       getValue: () => righe[r - 1][c - 1],
