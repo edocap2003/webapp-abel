@@ -28,4 +28,4 @@ Tutte le versioni: 19 modelli, 6 emozioni (ANGER, DISGUST, FEAR, JOY, SADNESS, S
 - Un'emozione alla volta, in ordine casuale: associazione + 18 confronti, poi pausa da 10 s (5 pause).
 - Code bilanciate: giro = 19 campioni; per ogni emozione un quadrato latino 19 × 19, quindi nel giro ogni modello occupa ogni posizione della coda una volta sola (chi entra presto deve vincere più confronti).
 - I confronti dipendono dalle scelte: il server fissa solo le code e all'invio rigioca i tornei per controllare i dati. Il vincolo "ogni modello lo stesso numero di volte" non vale (il vincitore compare più volte).
-- Numero di partecipanti non stimato (`potenza.py` non simula questo disegno); l'analisi Bradley–Terry (`analisi_bt.py`) funziona anche con questi dati.
+- Numero di partecipanti non stimato (`potenza.py` non simula questo disegno).

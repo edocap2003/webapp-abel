@@ -153,4 +153,4 @@ webapp_v2/
 - "No" al rientro: i tornei ricominciano da capo (stesse code).
 - **Browser**: chiave di localStorage `lab_training_v3`.
 - **Test**: `node test_code_v3.mjs`.
-- **Analisi**: `analisi_bt.py` funziona anche con questi dati (Bradley–Terry usa solo le coppie confrontate). `potenza.py` non simula questo disegno: il numero di partecipanti per la v3 non è stimato.
+- **Analisi**: `potenza.py` non simula questo disegno: il numero di partecipanti per la v3 non è stimato.
