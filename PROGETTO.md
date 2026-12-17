@@ -140,3 +140,17 @@ webapp_v2/
 
   Circa il doppio dei partecipanti della v1, ognuno con metà confronti: a parità di confronti totali la potenza è simile.
 - **Foglio**: `coppie_saltate` creato a mano con la formula della v1 (separatori `;`, foglio in italiano).
+
+## 10. Versione v3 ("chi vince regna", 114 step)
+
+> Aggiunta il 2026-12-17. Torneo della prima webapp (`../webapp/`), con l'infrastruttura di v1/v2. v1 e v2 restano invariate.
+
+- **Link**: https://edocap2003.github.io/webapp-abel/v3/ (pagina `docs/v3/index.html`, foto da `docs/img`).
+- **Dati**: Google Sheet separato "webapp-abel-v3", stessi fogli e colonne; backend `Code_v3.gs` (foglio id `1WDQzpIsYO5WxxwswM11xOG6_fmgNZlSMAplKmtIeg90`, progetto Apps Script "webapp-abel-v3", deployment versione 2 del 17/12/2026). In `campioni` la terza colonna è `tornei`: `[[emozione, [coda di 19 modelli]], ...]` in ordine di gioco.
+- **Torneo** per ogni emozione: i primi due della coda si sfidano, il perdente esce, il vincitore resta e affronta il prossimo (18 confronti). Un'emozione alla volta, in ordine casuale: associazione + 18 confronti, pausa da 10 s tra un torneo e l'altro (5 pause). Totale 6 × 19 = 114 step (108 confronti + 6 associazioni).
+- **Code bilanciate**: giro = 19 campioni (giro 0: campioni 0..18). Per ogni emozione un quadrato latino 19 × 19 (ciclico, con posizioni e modelli permutati a caso): nel giro ogni modello occupa ogni posizione della coda una volta sola.
+- **Confronti decisi durante il test** (dipendono dalle scelte): il server fissa solo le code; il browser calcola la coppia dal vincitore in carica. In `invia` il server rigioca i tornei: ogni scelta deve essere tra il vincitore in carica e il prossimo della coda, altrimenti "dati non validi". Il vincolo "ogni modello lo stesso numero di volte" non vale: il vincitore compare più volte.
+- "No" al rientro: i tornei ricominciano da capo (stesse code).
+- **Browser**: chiave di localStorage `lab_training_v3`.
+- **Test**: `node test_code_v3.mjs`.
+- **Analisi**: `analisi_bt.py` funziona anche con questi dati (Bradley–Terry usa solo le coppie confrontate). `potenza.py` non simula questo disegno: il numero di partecipanti per la v3 non è stimato.
