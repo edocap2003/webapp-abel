@@ -20,7 +20,7 @@ export function crea() {
     }),
   });
   const ctx = {
-    SpreadsheetApp: { getActive: () => ({
+    SpreadsheetApp: { flush() {}, getActive: () => ({
       getSheetByName: n => fogli[n] ?? null,
       insertSheet: n => (fogli[n] = foglio([])),
     }) },

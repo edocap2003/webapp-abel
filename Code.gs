@@ -37,6 +37,7 @@ function doPost(e) {
       body.azione === "segnale" ? segnale(body.key) : { errore: "azione sconosciuta" };
     return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
   } finally {
+    SpreadsheetApp.flush();  // scritture applicate prima di rilasciare il lock: il prossimo device vede le coppie occupate
     lock.releaseLock();
   }
 }
