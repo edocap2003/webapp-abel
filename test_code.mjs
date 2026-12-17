@@ -36,9 +36,10 @@ export function crea() {
 
 // sessione completa e valida per un device (risposte a caso)
 export function sessione(d) {
-  const scelte = d.confronti.map(([e, a, b], i) => ({ step: i + 1, e, sx: a, dx: b, lato: i % 2 ? "sx" : "dx", tempo_ms: 500, timestamp: "t" }));
-  const associazioni = [0, 1, 2, 3, 4, 5].map(e => ({ step: e, e, risposta: "JOY", tempo_ms: 300, timestamp: "t" }));
-  return { azione: "invia", key: d.key, scelte, associazioni };
+  const t = i => new Date(Date.UTC(2026, 0, 1, 10, 0, 6 * i)).toISOString();  // una risposta ogni 6 s dalle 10:00
+  const scelte = d.confronti.map(([e, a, b], i) => ({ step: i + 1, e, sx: a, dx: b, lato: i % 2 ? "sx" : "dx", tempo_ms: 500, timestamp: t(i + 1) }));
+  const associazioni = [0, 1, 2, 3, 4, 5].map(e => ({ step: e, e, risposta: "JOY", tempo_ms: 300, timestamp: t(e) }));
+  return { azione: "invia", key: d.key, inizio: t(0), scelte, associazioni };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -74,6 +75,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   assert.deepEqual(fogli.risultati.righe[2].slice(0, 9),
     [dev[3].key, 0, 3, 2, MODELLI[a], 500, ["ANGER", "DISGUST", "FEAR", "JOY", "SADNESS", "SURPRISE"][e], MODELLI[a], MODELLI[b2]]);
   assert.ok(fogli.dispositivi.righe[4][4]);  // completato
+  assert.deepEqual(fogli.dispositivi.righe[0].slice(5), ["ultimo", "durata_minuti"]);
+  assert.equal(fogli.dispositivi.righe[4][6], 11.4);  // 114 risposte ogni 6 s dall'inizio = 11,4 min
+  assert.deepEqual(post({ ...sessione(dev[7]), inizio: undefined }), { ok: true });  // pagina vecchia senza inizio
+  assert.equal(fogli.dispositivi.righe[8][6], "");
 
   // dati non validi: confronto mancante, lato sbagliato, associazione mancante, device sconosciuto
   const b = sessione(dev[4]);
@@ -81,7 +86,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   assert.equal(post({ ...b, scelte: [{ ...b.scelte[0], lato: "x" }, ...b.scelte.slice(1)] }).errore, "dati non validi");
   assert.equal(post({ ...b, associazioni: b.associazioni.slice(1) }).errore, "dati non validi");
   assert.equal(post({ ...b, key: "ck-falso" }).errore, "device sconosciuto");
-  assert.equal(fogli.risultati.righe.length - 1, 114);
+  assert.equal(fogli.risultati.righe.length - 1, 228);  // dev[3] e dev[7]: nessuna riga in piu' dagli invii non validi
 
   // chiave dal browser: un secondo arrivo con la stessa chiave (ricaricamento, nuovo tentativo) non crea un device nuovo
   const key = `ck-${randomUUID()}`, righe = fogli.dispositivi.righe.length;

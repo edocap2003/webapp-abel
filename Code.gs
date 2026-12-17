@@ -5,11 +5,13 @@ Il sito statico (docs/) chiama doPost con:
   {azione: "arrivo", key} -> device nuovo: la prima coppia (giro, campione) libera, in ordine (giro 0 campioni 0..8, giro 1, ...);
                              key gia' nota (ricaricamento, nuovo tentativo): stesso giro e campione, nessuna riga nuova
   {azione: "segnale", key} -> il device e' attivo (aggiorna "ultimo"); "device sconosciuto" se la sua coppia e' stata liberata
-  {azione: "invia", key, scelte, associazioni} -> a fine sessione scrive le righe nei fogli dei risultati (una volta sola)
+  {azione: "invia", key, inizio, scelte, associazioni} -> a fine sessione scrive le righe nei fogli dei risultati (una volta sola)
+                             e la durata della sessione in dispositivi
 
 Fogli (creati al primo uso):
   campioni                 una riga per campione: giro, campione, confronti [[emozione, modello_a, modello_b], ...] (indici)
-  dispositivi              una riga per device: key, giro, campione, arrivo, completato, ultimo (ultimo segnale)
+  dispositivi              una riga per device: key, giro, campione, arrivo, completato, ultimo (ultimo segnale),
+                           durata_minuti (minuti dall'apertura della sessione all'ultima risposta, orologio del browser)
                            a ogni arrivo si eliminano i device non completati senza segnali da piu' di 32 min: la coppia torna libera
   scaduti                  le righe eliminate da dispositivi (key, giro, campione, arrivo, ultimo, eliminato)
   risultati                come risultati.json della versione Flask
@@ -52,6 +54,7 @@ function foglio(nome, intestazione) {
 function dispositivi() {
   const disp = foglio("dispositivi", ["key", "giro", "campione", "arrivo", "completato", "ultimo"]);
   if (disp.getRange(1, 6).getValue() !== "ultimo") disp.getRange(1, 6).setValue("ultimo");  // foglio creato prima di "ultimo"
+  if (disp.getRange(1, 7).getValue() !== "durata_minuti") disp.getRange(1, 7).setValue("durata_minuti");
   return disp;
 }
 
@@ -174,5 +177,8 @@ function invia(body) {
   const righeA = associazioni.map(a => [...comune(a), EMOZIONI[a.e], a.risposta, tempo(a.tempo_ms), String(a.timestamp)]);
   ra.getRange(ra.getLastRow() + 1, 1, righeA.length, righeA[0].length).setValues(righeA);
   disp.getRange(rd, 5).setValue(new Date());
+  // durata: inizio e risposte con lo stesso orologio (browser); dato non valido o pagina vecchia senza inizio -> vuoto
+  const durata = (Math.max(...[...scelte, ...associazioni].map(s => Date.parse(s.timestamp))) - Date.parse(body.inizio)) / 60000;
+  disp.getRange(rd, 7).setValue(durata >= 0 && durata < 24 * 60 ? Math.round(durata * 10) / 10 : "");
   return { ok: true };
 }

@@ -106,7 +106,7 @@ const ATTESA_MS = 1000;  // opzioni in grigio prima di poter scegliere
 // radio del test di associazione: valore inviato -> testo mostrato
 const EMOZIONI_IT = { ANGER: "Rabbia", DISGUST: "Disgusto", FEAR: "Paura", JOY: "Gioia", SADNESS: "Tristezza", SURPRISE: "Sorpresa" };
 const associa = document.getElementById("associa");
-// dev = {key, giro, campione, confronti, sessione, counter, ultimo, lati, scelte, associazioni, completato}
+// dev = {key, giro, campione, confronti, sessione, inizio, counter, ultimo, lati, scelte, associazioni, completato}
 // Giro e campione restano gli stessi anche quando il device riparte da zero (timeout o "No" al rientro).
 let dev = null;
 let passi = null;      // sequenza degli step del campione del device
@@ -163,7 +163,7 @@ function piano(confronti) {
 
 function nuovaSessione() {
   // lato sx/dx casuale ma salvato, cosi' un ricaricamento mostra lo stesso step
-  Object.assign(dev, { sessione: (dev.sessione ?? -1) + 1, counter: 0, ultimo: Date.now(), scelte: [], associazioni: [],
+  Object.assign(dev, { sessione: (dev.sessione ?? -1) + 1, inizio: new Date().toISOString(), counter: 0, ultimo: Date.now(), scelte: [], associazioni: [],
     lati: passi.map(() => Math.random() < 0.5) });
   salva();
   segnala();
@@ -348,7 +348,7 @@ function invioScelta(schermo, dati) {
 async function invia() {
   try {
     const r = await (await fetch(API, { method: "POST",
-      body: JSON.stringify({ azione: "invia", key: dev.key, scelte: dev.scelte, associazioni: dev.associazioni }) })).json();
+      body: JSON.stringify({ azione: "invia", key: dev.key, inizio: dev.inizio, scelte: dev.scelte, associazioni: dev.associazioni }) })).json();
     if (!r.ok) return avviso(`Errore nel salvataggio (${r.errore}): non chiudere la pagina e chiama lo sperimentatore.`);
     Object.assign(dev, { completato: true, scelte: [], associazioni: [] });
     salva();
