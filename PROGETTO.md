@@ -1,15 +1,16 @@
 # Lab Training V2 – confronti a campioni + test di associazione
 
 > V2 creata il 2026-12-10. La V1 ("chi vince regna") resta in `../webapp/`.
+> 2026-12-17: 9 campioni bilanciati (§1) solo nella versione statica (`Code.gs`); `app.py` ha ancora 10 campioni da 17/18.
 
 ## 1. Campioni
 
 - 6 emozioni (ANGER, DISGUST, FEAR, JOY, SADNESS, SURPRISE), 19 modelli → C(19,2) = 171 coppie per emozione.
-- Per ogni emozione le 171 coppie sono mescolate e divise in 10 gruppi disgiunti: 9 da 17, 1 da 18 (~10%).
-- Campione k = gruppi k delle 6 emozioni, mescolato: 9 campioni da 102 confronti, 1 da 108.
-- **Giro** = i 10 campioni. Coprono tutti i 1026 confronti (171 × 6), senza ripetizioni.
-- Assegnazione **in ordine di arrivo**: il device n (da 0) riceve giro n // 10, campione n % 10.
-- Ogni 10 device nuovi si genera un **giro nuovo** (nuovo sampling e shuffling).
+- Per ogni emozione le 171 coppie sono divise in 9 gruppi disgiunti da 19: 9 cicli hamiltoniani (costruzione di Walecki) su una permutazione casuale dei modelli, nuova per ogni emozione. In ogni gruppo **ogni modello compare esattamente 2 volte**.
+- Campione k = gruppi k delle 6 emozioni, mescolato: 9 campioni da 114 confronti. Per ogni emozione ogni modello compare lo stesso numero di volte (2) in tutti i campioni.
+- **Giro** = i 9 campioni. Coprono tutti i 1026 confronti (171 × 6), senza ripetizioni.
+- Assegnazione **in ordine di arrivo**: il device n (da 0) riceve giro n // 9, campione n % 9.
+- Ogni 9 device nuovi si genera un **giro nuovo** (nuovo sampling e shuffling).
 - Giri salvati in `data/campioni.json`; generati quando serve, mai rigenerati. All'avvio: errore se il file è stato fatto con altre emozioni/modelli.
 - Un device che riparte (timeout o "No" al rientro) tiene giro e campione.
 
@@ -17,9 +18,9 @@
 
 - Confronti riordinati (deterministico, dal campione salvato) in modo che l'emozione **cambi a ogni confronto**.
 - Test di associazione **prima del primo confronto di ogni emozione**: 6 associazioni, ordine = ordine di prima apparizione.
-- Il campione è diviso in 6 blocchi (17 o 18 confronti); tra un blocco e l'altro **una pausa di 15 s** (5 pause).
+- Il campione è diviso in 6 blocchi da 19 confronti; tra un blocco e l'altro **una pausa di 15 s** (5 pause).
 - Dopo l'ultimo confronto: invio automatico e fine.
-- Step totali: 102 + 6 = 108 (o 108 + 6 = 114).
+- Step totali: 114 + 6 = 120.
 - Lato sx/dx dei confronti casuale (seed su device, sessione e step); reload → stesso step.
 
 ## 3. Schermate
@@ -72,7 +73,7 @@ webapp_v2/
   - `segnale` al server dopo le scelte (al più uno al minuto, in background).
   - sessione scaduta (30 min dall'ultima scelta o dall'inizio) o server che risponde "device sconosciuto": chiave buttata, nuovo `arrivo` (giro e campione possono cambiare), avviso "la sessione è ripartita".
 - **Apps Script** (`doPost`, un device alla volta con lock):
-  - `arrivo`: prima elimina da `dispositivi` i device non completati senza segnali da più di 32 min (30 del browser + 1 tra due segnali + 1 di margine); chiave già nota → stessa coppia; chiave nuova → **prima coppia (giro, campione) libera** in ordine (giro 0 campioni 0..9, giro 1, …), quindi prima le coppie dei device scaduti; genera un giro nuovo quando serve.
+  - `arrivo`: prima elimina da `dispositivi` i device non completati senza segnali da più di 32 min (30 del browser + 1 tra due segnali + 1 di margine); chiave già nota → stessa coppia; chiave nuova → **prima coppia (giro, campione) libera** in ordine (giro 0 campioni 0..8, giro 1, …), quindi prima le coppie dei device scaduti; genera un giro nuovo quando serve.
   - `segnale`: aggiorna `ultimo` del device; "device sconosciuto" se la riga è già stata eliminata.
   - `invia`: device sconosciuto (coppia già liberata) → rifiutato; altrimenti controlla che le scelte siano esattamente i confronti del campione + 6 associazioni, poi scrive le righe; doppio invio ignorato.
 - **Fogli** (creati al primo uso): `campioni` (giri, confronti come indici), `dispositivi` (key, giro, campione, arrivo, completato, ultimo segnale; solo device attivi o completati), `scaduti` (righe eliminate da `dispositivi`), `coppie_saltate` (creato a mano, solo formule: coppie di device scaduti non ancora riassegnate), `risultati` e `risultati_associazione` (stesse colonne dei JSON di §4; `mac` = `ck-<uuid>`). Download: File → Scarica → CSV.

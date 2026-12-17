@@ -2,7 +2,7 @@
 Lab Training V2 - backend su Google Apps Script (Web App) collegato a un Google Sheet.
 
 Il sito statico (docs/) chiama doPost con:
-  {azione: "arrivo", key} -> device nuovo: la prima coppia (giro, campione) libera, in ordine (giro 0 campioni 0..9, giro 1, ...);
+  {azione: "arrivo", key} -> device nuovo: la prima coppia (giro, campione) libera, in ordine (giro 0 campioni 0..8, giro 1, ...);
                              key gia' nota (ricaricamento, nuovo tentativo): stesso giro e campione, nessuna riga nuova
   {azione: "segnale", key} -> il device e' attivo (aggiorna "ultimo"); "device sconosciuto" se la sua coppia e' stata liberata
   {azione: "invia", key, scelte, associazioni} -> a fine sessione scrive le righe nei fogli dei risultati (una volta sola)
@@ -22,7 +22,7 @@ const EMOZIONI = ["ANGER", "DISGUST", "FEAR", "JOY", "SADNESS", "SURPRISE"];
 const MODELLI = ["dlib", "facexformer", "insightface", "livelink", "maxine", "maxine_sl", "mediapipe_arkit",
   "mediapipe_arkit_sl", "mediapipe_mesh", "mediapipe_mesh_sl", "openface2_au", "openface2_kp", "openface3_au",
   "openface3_kp", "pipnet", "pyfeat_au", "pyfeat_kp", "spiga", "tddfa"];
-const N_CAMPIONI = 10;  // 171 coppie per emozione -> 10 gruppi (~10% ciascuno)
+const N_CAMPIONI = 9;  // 171 coppie per emozione = 9 cicli da 19: ogni modello 2 volte per emozione in ogni campione
 const SCADENZA_MS = 32 * 60 * 1000;  // 30 min di timeout nel browser + 1 min tra due segnali + 1 min di margine
 const CK_RE = /^ck-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;  // chiave generata dal browser
 
@@ -81,17 +81,18 @@ function mescola(v) {
   return v;
 }
 
-// Per ogni emozione le coppie di modelli sono mescolate e divise in N_CAMPIONI gruppi disgiunti; il campione k unisce i gruppi k.
+// Per ogni emozione le 171 coppie sono divise in 9 cicli hamiltoniani (costruzione di Walecki) su una permutazione casuale
+// dei modelli: il campione k prende il ciclo k, quindi ogni modello compare esattamente 2 volte per emozione in ogni campione.
+// shortcut: solo decomposizioni di Walecki (a meno di permutazioni), basta per un sampling casuale bilanciato.
 function generaGiro() {
-  const coppie = [];
-  for (let a = 0; a < MODELLI.length; a++) for (let b = a + 1; b < MODELLI.length; b++) coppie.push([a, b]);
-  const base = Math.floor(coppie.length / N_CAMPIONI);  // 17; l'ultimo gruppo prende anche il resto (18)
+  const m = (MODELLI.length - 1) / 2;  // 9: il modello 2m resta fuori dal cerchio dei vertici 0..2m-1
   const campioni = Array.from({ length: N_CAMPIONI }, () => []);
   EMOZIONI.forEach((_, e) => {
-    mescola(coppie);
+    const p = mescola(MODELLI.map((_, i) => i));
     for (let k = 0; k < N_CAMPIONI; k++) {
-      const fine = k < N_CAMPIONI - 1 ? (k + 1) * base : coppie.length;
-      coppie.slice(k * base, fine).forEach(([a, b]) => campioni[k].push([e, a, b]));
+      const ciclo = [2 * m];  // k, k+1, k-1, k+2, k-2, ..., k+m (mod 2m), chiuso sul vertice esterno
+      for (let j = 0; j < 2 * m; j++) ciclo.push((k + (j % 2 ? (j + 1) / 2 : 2 * m - j / 2)) % (2 * m));
+      ciclo.forEach((v, j) => campioni[k].push([e, p[v], p[ciclo[(j + 1) % ciclo.length]]]));
     }
   });
   return campioni.map(mescola);

@@ -45,21 +45,28 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { post, fogli } = crea();
   const dev = Array.from({ length: 21 }, () => post({ azione: "arrivo" }));
 
-  // ordine di arrivo: device n -> giro n // 10, campione n % 10; un giro nuovo ogni 10 device
-  dev.forEach((d, n) => assert.deepEqual([d.giro, d.campione], [Math.floor(n / 10), n % 10]));
-  assert.equal(fogli.campioni.righe.length - 1, 30);
-  // un giro copre tutte le 171 coppie x 6 emozioni, senza ripetizioni; 9 campioni da 102, 1 da 108
+  // ordine di arrivo: device n -> giro n // 9, campione n % 9; un giro nuovo ogni 9 device
+  dev.forEach((d, n) => assert.deepEqual([d.giro, d.campione], [Math.floor(n / 9), n % 9]));
+  assert.equal(fogli.campioni.righe.length - 1, 27);
+  // un giro copre tutte le 171 coppie x 6 emozioni, senza ripetizioni; 9 campioni da 114
+  // e in ogni campione ogni modello compare esattamente 2 volte per emozione
   for (const g of [0, 1]) {
-    const giro = dev.slice(g * 10, g * 10 + 10).map(d => d.confronti);
-    assert.deepEqual(giro.map(c => c.length), [102, 102, 102, 102, 102, 102, 102, 102, 102, 108]);
-    assert.equal(new Set(giro.flat().map(([e, a, b]) => `${e}-${a}-${b}`)).size, 1026);
+    const giro = dev.slice(g * 9, g * 9 + 9).map(d => d.confronti);
+    assert.deepEqual(giro.map(c => c.length), Array(9).fill(114));
+    assert.equal(new Set(giro.flat().map(([e, a, b]) => `${Math.min(a, b)}-${Math.max(a, b)}-${e}`)).size, 1026);
+    for (const c of giro) {
+      const conta = {};
+      for (const [e, a, b] of c) for (const m of [a, b]) conta[`${e}-${m}`] = (conta[`${e}-${m}`] ?? 0) + 1;
+      assert.equal(Object.keys(conta).length, 6 * 19);
+      assert.ok(Object.values(conta).every(n => n === 2));
+    }
   }
 
   // invio valido -> righe con i nomi; doppio invio -> nessuna riga duplicata
   const ok = sessione(dev[3]);
   assert.deepEqual(post(ok), { ok: true });
   assert.deepEqual(post(ok), { ok: true });
-  assert.equal(fogli.risultati.righe.length - 1, 102);
+  assert.equal(fogli.risultati.righe.length - 1, 114);
   assert.equal(fogli.risultati_associazione.righe.length - 1, 6);
   // riga 2 = secondo confronto, lato "sx": modello vincitore = modello_sx = MODELLI[a]
   const [e, a, b2] = dev[3].confronti[1];
@@ -74,7 +81,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   assert.equal(post({ ...b, scelte: [{ ...b.scelte[0], lato: "x" }, ...b.scelte.slice(1)] }).errore, "dati non validi");
   assert.equal(post({ ...b, associazioni: b.associazioni.slice(1) }).errore, "dati non validi");
   assert.equal(post({ ...b, key: "ck-falso" }).errore, "device sconosciuto");
-  assert.equal(fogli.risultati.righe.length - 1, 102);
+  assert.equal(fogli.risultati.righe.length - 1, 114);
 
   // chiave dal browser: un secondo arrivo con la stessa chiave (ricaricamento, nuovo tentativo) non crea un device nuovo
   const key = `ck-${randomUUID()}`, righe = fogli.dispositivi.righe.length;
@@ -82,7 +89,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   assert.equal(a1.key, key);
   assert.deepEqual(a2, a1);
   assert.equal(fogli.dispositivi.righe.length, righe + 1);
-  assert.deepEqual([a1.giro, a1.campione], [2, 1]);  // 22esimo device
+  assert.deepEqual([a1.giro, a1.campione], [2, 3]);  // 22esimo device
   assert.equal(post({ azione: "arrivo", key: "ck-falso" }).errore, "chiave non valida");
   assert.equal(fogli.dispositivi.righe.length, righe + 1);
   assert.deepEqual(post(sessione(a1)), { ok: true });  // la chiave del browser vale anche per l'invio
@@ -102,7 +109,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   assert.deepEqual(fogli.scaduti.righe.slice(1).map(r => [r[0], r[1], r[2]]), [[dev[5].key, 0, 5], [dev[8].key, 0, 8]]);  // righe eliminate annotate
   assert.deepEqual(n1.confronti, dev[5].confronti);  // stessa coppia = stessi confronti
   const n3 = post({ azione: "arrivo", key: `ck-${randomUUID()}` });
-  assert.deepEqual([n3.giro, n3.campione], [2, 2]);  // nessuna coppia libera: la prossima dopo quelle occupate
+  assert.deepEqual([n3.giro, n3.campione], [2, 4]);  // nessuna coppia libera: la prossima dopo quelle occupate
   assert.equal(post({ azione: "segnale", key: dev[5].key }).errore, "device sconosciuto");
   assert.equal(post(sessione(dev[5])).errore, "device sconosciuto");  // invio dopo la scadenza: rifiutato
   console.log("ok");

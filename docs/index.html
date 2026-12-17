@@ -120,7 +120,7 @@ function alterna(conf) {
 function piano(confronti) {
   const conf = alterna(confronti);
   const inizioBlocchi = new Set();
-  for (let b = 1; b < N_BLOCCHI; b++) inizioBlocchi.add(Math.floor(b * conf.length / N_BLOCCHI));  // blocchi da 17 o 18
+  for (let b = 1; b < N_BLOCCHI; b++) inizioBlocchi.add(Math.floor(b * conf.length / N_BLOCCHI));  // blocchi da 19
   const out = [], viste = new Set();
   conf.forEach(([e, a, b], i) => {
     const primo = out.length;
