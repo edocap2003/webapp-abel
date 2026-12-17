@@ -10,7 +10,7 @@ campione n % 10. Ogni 10 device si genera un giro nuovo (nuovo sampling e shuffl
 I giri sono salvati in data/campioni.json.
 I confronti sono riordinati in modo che l'emozione cambi a ogni confronto. Prima del primo
 confronto di ogni emozione: test di associazione (foto originale -> quale emozione?), 6 in tutto.
-Il campione e' diviso in 6 blocchi (17 o 18 confronti); tra un blocco e l'altro una pausa di 15 s.
+Il campione e' diviso in 6 blocchi (17 o 18 confronti); tra un blocco e l'altro una pausa di 10 s.
 
 Confronto: in alto l'originale (replay_photos/original/<emozione>.jpg), sotto due modelli
 (replay_photos/retargeted/<modello>/<emozione>.jpg).

@@ -18,7 +18,7 @@
 
 - Confronti riordinati (deterministico, dal campione salvato) in modo che l'emozione **cambi a ogni confronto**.
 - Test di associazione **prima del primo confronto di ogni emozione**: 6 associazioni, ordine = ordine di prima apparizione.
-- Il campione è diviso in 6 blocchi da 19 confronti; tra un blocco e l'altro **una pausa di 15 s** (5 pause).
+- Il campione è diviso in 6 blocchi da 19 confronti; tra un blocco e l'altro **una pausa di 10 s** (5 pause).
 - Dopo l'ultimo confronto: invio automatico e fine.
 - Step totali: 114 + 6 = 120.
 - Lato sx/dx dei confronti casuale (seed su device, sessione e step); reload → stesso step.
@@ -27,10 +27,11 @@
 
 - **Istruzioni** (step 0): "Scegli la freccia a destra o a sinistra in base a quale espressione ti sembra replicare in maniera più fedele l'espressione al centro. Ogni tanto ci sarà una pausa e una breve domanda sulle emozioni."
 - **Confronto**: in fila opzione sx, originale al centro, opzione dx; frecce ← → sotto le opzioni. Le tre foto compaiono insieme; le opzioni sono in bianco e nero e attenuate per 1 s, poi a colori e frecce sbloccate, `tempo_ms` da lì.
-- **Pausa** (tra i blocchi): "Ora un attimo di pausa" + conto alla rovescia 15 s, poi "Si riprende con i confronti: scegli l'espressione più fedele a quella al centro. Premi un tasto qualsiasi." (se lo step dopo è un'associazione: "Ora vedrai un'immagine: scegli a quale emozione la associ.").
+- **Pausa** (tra i blocchi): "Ora un attimo di pausa" + conto alla rovescia 10 s, poi "Si riprende con i confronti: scegli l'espressione più fedele a quella al centro. Premi un tasto qualsiasi." (se lo step dopo è un'associazione: "Ora vedrai un'immagine: scegli a quale emozione la associ.").
 - **Associazione**: stessa schermata del confronto che segue (stesse foto, opzioni in grigio, frecce bloccate). Sotto l'originale: "A quale emozione associ l'immagine al centro?" e lista verticale di 6 radio button (Rabbia, Disgusto, Paura, Gioia, Tristezza, Sorpresa), ordine fisso. Selezionare un pallino invia subito la risposta. `tempo_ms` dal caricamento delle foto. Dopo la risposta i radio spariscono e dopo 1 s si sbloccano le frecce.
-- **Telefono in orizzontale** (solo versione statica, §7; schermo orizzontale alto al massimo 500 px): la lista delle emozioni va a destra delle tre foto invece che sotto l'originale; frecce sempre sotto le opzioni. Tutto dentro lo schermo senza scorrere (verificato a 844×390 e 667×375).
+- **Telefono in orizzontale** (solo versione statica, §7; schermo orizzontale alto al massimo 500 px): la lista delle emozioni va a destra delle tre foto invece che sotto l'originale (colonna presente solo nell'associazione: nei confronti le tre foto usano tutta la larghezza); frecce sempre sotto le opzioni. Tutto dentro lo schermo senza scorrere (verificato a 844×390 e 667×375).
 - **Telefono in verticale** (solo versione statica, §7; nelle istruzioni, nella pausa e nella domanda "al centro" diventa "in alto"): originale grande in alto, sotto le due opzioni affiancate con le frecce, poi la domanda e le 6 emozioni su 2 colonne (Rabbia, Disgusto, Paura | Gioia, Tristezza, Sorpresa). Foto ~170 px (opzioni) e ~200 px (originale) a 390×844; tutto dentro lo schermo anche a 360×640.
+- Caricamento foto (versione statica): si aspettano gli eventi `load`/`error` delle immagini, non `img.decode()` (in Safari/WebKit a volte non si risolve mai: la pagina restava bloccata dopo l'associazione); il confronto dopo l'associazione ha le stesse foto e non aspetta niente.
 - Si prosegue con un tasto o un click/tocco. Rientro a sessione iniziata: "Riprendiamo da dove eravamo rimasti?" Sì/No (come V1).
 - Fine: "Test finito. Aspetta qualche secondo…" → invio automatico → "Ora puoi chiudere la pagina."
 - Negli URL solo indici (`/img/originale/<i>`, `/img/robot/<i>/<idx>`): nomi di emozioni e modelli mai visibili.

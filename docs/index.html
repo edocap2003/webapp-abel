@@ -36,11 +36,15 @@
   #a-bottoni label { display: flex; align-items: center; gap: 10px; padding: 3px 6px; font-size: 18px; cursor: pointer; }
   #a-bottoni input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: pointer; }
   #associa.bloccato label { pointer-events: none; opacity: .3; }
-  /* telefono in orizzontale: poca altezza, quindi emozioni a destra delle foto (frecce sotto le opzioni) */
+  /* telefono in orizzontale: poca altezza, quindi emozioni a destra delle foto (frecce sotto le opzioni);
+     la colonna delle emozioni c'e' solo nell'associazione, nei confronti le foto usano tutta la larghezza */
   @media (orientation: landscape) and (max-height: 500px) {
     header { padding: 6px 20px; }
-    #area { --foto: min(calc((100vw - 300px) / 3), calc(100vh - 140px)); display: grid; gap: 8px 12px; padding: 10px;
-      grid-template-columns: repeat(3, var(--foto)) 220px; align-content: center; justify-content: center; }
+    #area { --foto: min(calc((100vw - 60px) / 3), calc(100vh - 140px)); display: grid; gap: 8px 12px; padding: 10px;
+      grid-template-columns: repeat(3, var(--foto)); align-content: center; justify-content: center; }
+    #area.con-associa { --foto: min(calc((100vw - 300px) / 3), calc(100vh - 140px));
+      grid-template-columns: repeat(3, var(--foto)) 220px; }
+    #area:not(.con-associa) #associa { display: none; }
     #area > * { width: auto; }
     #riga, #sotto { display: contents; }
     #b-sx { grid-area: 2 / 1; }
@@ -229,6 +233,12 @@ function avviso(testo) {
 }
 
 const attendi = ms => new Promise(r => setTimeout(r, ms));
+// immagine caricata (load) o fallita (error); gia' completa -> subito
+const caricata = img => new Promise((ok, ko) => {
+  if (img.complete) return img.naturalWidth ? ok() : ko();
+  img.onload = ok;
+  img.onerror = ko;
+});
 
 // Originale al centro, opzioni ai lati in grigio. Step "associa": sotto l'originale compaiono i radio delle emozioni
 // e le opzioni restano grigie; il confronto che segue ha le stesse foto. Confronto: dopo ATTESA_MS le opzioni si sbloccano.
@@ -237,16 +247,19 @@ async function avviaFoto(s) {
   area.classList.add("bloccato");
   associa.classList.add("bloccato");
   associa.classList.toggle("attivo", s.tipo === "associa");
+  area.classList.toggle("con-associa", s.tipo === "associa");  // layout orizzontale: colonna delle emozioni
   document.querySelectorAll("#a-bottoni input").forEach(r => r.checked = false);
   // negli URL solo indici: emozione e modello non devono arrivare al partecipante
   const src = [`img/robot/${s.emozione}/${s.sx}.jpg`, `img/originale/${s.emozione}.jpg`, `img/robot/${s.emozione}/${s.dx}.jpg`];
-  if (FOTO.some((img, i) => img.getAttribute("src") !== src[i])) {  // foto nuove: nascoste finche' non caricate
+  // foto nuove: nascoste finche' non caricate; stesse foto (confronto dopo l'associazione): nessuna attesa.
+  // Niente img.decode(): in Safari/WebKit a volte non si risolve mai e la pagina restava bloccata.
+  if (FOTO.some((img, i) => img.getAttribute("src") !== src[i])) {
     riga.classList.add("nascosto");
     FOTO.forEach((img, i) => img.src = src[i]);
+    const esiti = await Promise.allSettled(FOTO.map(caricata));
+    if (stato !== s) return;  // nel frattempo e' arrivato un altro step
+    if (esiti.some(e => e.status === "rejected")) return avviso("Impossibile caricare le foto: ricarica la pagina.");
   }
-  const esiti = await Promise.allSettled(FOTO.map(i => i.decode()));
-  if (stato !== s) return;  // nel frattempo e' arrivato un altro step
-  if (esiti.some(e => e.status === "rejected")) return avviso("Impossibile caricare le foto: ricarica la pagina.");
   riga.classList.remove("nascosto");
   if (s.tipo === "associa") { associa.classList.remove("bloccato"); inizio = performance.now(); return; }
   await attendi(ATTESA_MS);
@@ -297,8 +310,8 @@ function mostra(s) {
   const POS = '<span class="no-vert">al centro</span><span class="vert">in alto</span>';  // dove sta l'originale nel layout
   if (s.step === 0)
     messaggio("", 0, `Scegli la freccia a destra o a sinistra in base a quale espressione ti sembra replicare in maniera più fedele l'espressione ${POS}.<br>Ogni tanto ci sarà una pausa e una breve domanda sulle emozioni.<br>Premi un tasto per continuare.`, s, avvia);
-  else if (s.pausa)  // una sola pausa da 15 s tra un blocco e l'altro
-    messaggio("Ora un attimo di pausa", 15, (s.tipo === "associa" ? "Ora vedrai un'immagine: scegli a quale emozione la associ."
+  else if (s.pausa)  // una sola pausa da 10 s tra un blocco e l'altro
+    messaggio("Ora un attimo di pausa", 10, (s.tipo === "associa" ? "Ora vedrai un'immagine: scegli a quale emozione la associ."
       : `Si riprende con i confronti: scegli l'espressione più fedele a quella ${POS}.`) + TASTO, s, avvia);
   else avvia();
 }

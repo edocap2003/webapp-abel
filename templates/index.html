@@ -164,8 +164,8 @@ function mostra(s) {
   const TASTO = "<br>Premi un tasto qualsiasi.";
   if (s.step === 0)
     messaggio("", 0, "Scegli la freccia a destra o a sinistra in base a quale espressione ti sembra replicare in maniera più fedele l'espressione al centro.<br>Ogni tanto ci sarà una pausa e una breve domanda sulle emozioni.<br>Premi un tasto per continuare.", s, avvia);
-  else if (s.pausa)  // una sola pausa da 15 s tra un blocco e l'altro
-    messaggio("Ora un attimo di pausa", 15, (s.tipo === "associa" ? "Ora vedrai un'immagine: scegli a quale emozione la associ."
+  else if (s.pausa)  // una sola pausa da 10 s tra un blocco e l'altro
+    messaggio("Ora un attimo di pausa", 10, (s.tipo === "associa" ? "Ora vedrai un'immagine: scegli a quale emozione la associ."
       : "Si riprende con i confronti: scegli l'espressione più fedele a quella al centro.") + TASTO, s, avvia);
   else avvia();
 }
